@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<link rel="icon" href="../icon.svg">
+<title>The smallest PedalConnect game</title>
+<style>
+  body { font: 18px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; }
+  #road { position: relative; height: 5rem; border-bottom: 3px solid; overflow: hidden; } #rider { position: absolute; bottom: 0; font-size: 2rem; transition: bottom .2s; }
+</style>
+<h1>Ride to the right</h1>
+<div id="road"><span id="rider">🚲</span></div>
+<p id="numbers"></p>
+<p><button id="add">Add a device</button> <button id="fake">Ride without a bike</button></p>
+<script type="module">
+  import { createRide, Motion } from '../src/index.js';
+  import { createSimulator } from '../src/simulator.js';
+  const $ = (id) => document.getElementById(id);
+
+  const ride = createRide({ actions: { hop: 'Hop' }, storageKey: 'minimal-example' });
+  const motion = new Motion({ mass: ride.mass });
+  $('add').onclick = () => ride.add();
+  $('fake').onclick = async () => { const fake = createSimulator(); await ride.add({ bluetooth: fake.bluetooth }); Object.assign(fake.rider, { watts: 180, cadence: 85 }); };
+  ride.on('change', () => { if (ride.message) $('numbers').textContent = ride.message; });
+  ride.on('action', (name) => { if (name === 'hop') { $('rider').style.bottom = '2rem'; setTimeout(() => { $('rider').style.bottom = 0; }, 250); } });
+
+  let last = performance.now();
+  requestAnimationFrame(function frame(now) {
+    const { pedals, watts, cadence, brake } = ride.read();
+    const slope = 2 * Math.sin(motion.distance / 80); // a gentle, wavy road
+    ride.setSlope(slope);
+    const speed = motion.step((now - last) / 1000, { watts, slope, brake }); last = now;
+    $('rider').style.left = `${(motion.distance % 200) / 2}%`;
+    if (pedals) $('numbers').textContent = `${watts} W, ${Math.round(cadence ?? 0)} rpm, ${(speed * 3.6).toFixed(1)} km/h, slope ${slope.toFixed(1)}%`;
+    requestAnimationFrame(frame);
+  });
+</script>
+</html>

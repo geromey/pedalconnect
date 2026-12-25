@@ -1,0 +1,23 @@
+{
+  "name": "pedalconnect",
+  "version": "0.1.0",
+  "description": "Connects smart trainers, power meters, heart rate straps and controllers to web games",
+  "license": "MIT",
+  "author": "geromey",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.js",
+    "./*": "./src/*.js"
+  },
+  "files": ["src", "dist"],
+  "sideEffects": false,
+  "keywords": ["smart-trainer", "ftms", "web-bluetooth", "cycling", "ecycling", "game", "power-meter", "zwift-play"],
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "start": "node tools/serve.mjs",
+    "build": "node tools/build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PedalConnect: smart trainers for web games</title>
+<meta name="description" content="Open-source JavaScript library that connects smart trainers, power meters, heart rate straps and controllers to web games.">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="wrap site">
+  <a class="brand" href="./"><svg viewBox="0 0 26 32" aria-hidden="true"><path d="M2 30V13a11 11 0 0 1 22 0v17z" fill="#fff"/><path d="M2 14v-1a11 11 0 0 1 22 0v1z" fill="#ffd100"/><path d="M2 30V13a11 11 0 0 1 22 0v17zM2 14h22" fill="none" stroke="#16202b" stroke-width="2.6"/><path d="M7 25l4-5 3 2.5 5-5" fill="none" stroke="#16202b" stroke-width="2.6"/></svg>PedalConnect</a>
+  <nav aria-label="Main"><a href="#code">For developers</a><a href="#devices">Devices</a><a href="cave.html">Test your hardware</a><a data-repo="" hidden>GitHub</a></nav>
+</header>
+<main>
+  <section class="hero">
+    <div class="wrap lede">
+      <h1>Pedal inside any web game</h1>
+      <div>
+        <p>PedalConnect links smart trainers, power meters and controllers to games that run in the browser. Try it on this road.</p>
+        <div class="row"><button class="button main" id="real">Connect a trainer</button><button class="button" id="fake">Ride without one</button></div>
+        <p id="message" role="status"></p>
+      </div>
+    </div>
+    <canvas id="profile" role="img" aria-label="Side view of a hilly road with a cyclist. The road is yellow where it is gentle, orange then red where it is steep."></canvas>
+    <div class="road"><div class="wrap">
+      <dl class="stones">
+        <div class="stone"><dt>Power</dt><dd><span id="watts">0</span> <small>W</small></dd></div>
+        <div class="stone"><dt>Cadence</dt><dd><span id="cadence">0</span> <small>rpm</small></dd></div>
+        <div class="stone"><dt>Slope</dt><dd><span id="slope">0.0</span> <small>%</small></dd></div>
+        <div class="stone"><dt>Speed</dt><dd><span id="speed">0</span> <small>km/h</small></dd></div>
+        <div class="stone"><dt>Clean hops</dt><dd><span id="hops">0</span></dd></div>
+      </dl>
+      <div class="dock row" id="sim" hidden>
+        <label>Your power <input type="range" id="simWatts" min="0" max="450" step="10" value="200"><output id="simWattsShown">200 W</output></label>
+        <label>Your cadence <input type="range" id="simCadence" min="0" max="120" step="5" value="85"><output id="simCadenceShown">85 rpm</output></label>
+        <button class="button" id="hop">Hop (space)</button><button class="button" id="bell">Bell (B)</button><button class="button" id="unplug">Cut the connection</button>
+      </div>
+      <p class="hint"><button class="button" id="menu">Devices, resistance and buttons</button> <span>Hop over the cobbles. On a real trainer, you feel the slope.</span></p>
+    </div></div>
+  </section>
+
+  <section class="band" id="code"><div class="wrap split">
+    <div>
+      <h2>Your game says what it does. The library finds the buttons.</h2>
+      <p>Name the actions of your game. PedalConnect gives them a place on every controller it knows, and the player can change them.</p>
+      <p>Each frame, read the watts and send the slope. Dropouts, reconnection and the trainer’s protocol stay out of your code.</p>
+      <p>No dependency and nothing to compile. MIT license.</p>
+      <p class="row"><a class="button" href="examples/minimal.html">See the smallest game</a><a class="button" data-repo="#readme" hidden>Read the documentation</a></p>
+    </div>
+<pre><code>import { createRide } from 'pedalconnect';
+
+const ride = createRide({
+  actions: { hop: <b>'Hop'</b>, bell: <b>'Bell'</b> },
+});
+
+button.onclick = () =&gt; ride.add(); <i>// the browser's list</i>
+ride.on('action', (name) =&gt; play(name));
+
+function frame() {
+  const { watts, cadence, steer, brake } = ride.read();
+  move(watts, steer, brake);
+  ride.setSlope(road.slope); <i>// in percent</i>
+}</code></pre>
+  </div></section>
+
+  <section class="band mist"><div class="wrap">
+    <h2>What you do not have to write</h2>
+    <div class="gives">
+      <div><h3>Resistance that stays safe</h3><p>The slope is bounded, changes gradually, and returns to flat when the ride is closed or the trainer removed.</p></div>
+      <div><h3>The right watts</h3><p>A power meter comes before the trainer. If it goes silent, the trainer takes over.</p></div>
+      <div><h3>Buttons and long presses</h3><p>Steering, braking and your own actions, with the player’s choices kept in their browser.</p></div>
+      <div><h3>Virtual gears</h3><p>For a trainer without its own: 24 gears that change the resistance.</p></div>
+      <div><h3>A trainer that does not exist</h3><p>Work and test without a bike. The simulated trainer answers commands and can lose its connection.</p></div>
+      <div><h3>A menu, if you want one</h3><p>Devices, resistance and buttons, in plain HTML that takes your game’s styles.</p></div>
+    </div>
+  </div></section>
+
+  <section class="band" id="devices"><div class="wrap">
+    <h2>Devices</h2>
+    <p>PedalConnect is new. This table separates what was checked against bytes recorded on the real device from what was ridden with this library.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Device</th><th>What it gives</th><th>Decoding</th><th>Ridden for real</th></tr></thead>
+      <tbody>
+        <tr><td>Wahoo Kickr Bike Shift</td><td>Power, cadence, slope, gear, 8 buttons</td><td>Recorded frames</td><td>Not yet</td></tr>
+        <tr><td>Favero Assioma pedals</td><td>Power, cadence</td><td>Recorded frames</td><td>Not yet</td></tr>
+        <tr><td>Zwift Play, older firmware</td><td>Buttons, steering, braking</td><td>Recorded frames</td><td>Not yet</td></tr>
+        <tr><td>Zwift Play, recent firmware, and Zwift Ride</td><td>Buttons, steering, braking</td><td>Made-up frames only</td><td>Not yet</td></tr>
+        <tr><td>Other trainers with Bluetooth FTMS</td><td>Power, cadence, slope</td><td>From the standard</td><td>Not yet</td></tr>
+        <tr><td>Other Bluetooth power meters and heart rate straps</td><td>Power, cadence, heart rate</td><td>From the standard</td><td>Not yet</td></tr>
+      </tbody>
+    </table></div>
+    <p>It needs Chrome or Edge, on a computer or an Android phone. Safari and Firefox do not give web pages access to Bluetooth.</p>
+  </div></section>
+
+  <section class="band mist"><div class="wrap split">
+    <h2>Your trainer can teach the library</h2>
+    <div><p>The Pain Cave guides you through a few minutes of pedalling and records what your hardware says. It can compare your trainer with your pedals, and measure whether a 2% slope feels like 2%.</p><p>The recording stays on your computer until you choose to share it.</p><a class="button main" href="cave.html">Test your hardware</a></div>
+  </div></section>
+</main>
+<footer><div class="wrap">PedalConnect is open source, under the MIT license. It is not affiliated with the brands named here.</div></footer>
+<dialog id="settings" aria-labelledby="settingsTitle"><header><h2 id="settingsTitle">Your ride</h2><button class="button" id="shut">Close</button></header><div id="panel"></div></dialog>
+<script type="module" src="game.js"></script>
+</body>
+</html>

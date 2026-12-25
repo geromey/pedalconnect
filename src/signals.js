@@ -1,0 +1,116 @@
+// What the Bluetooth messages say. Every function takes a DataView. The recorded frames behind them are in devices/.
+
+const SUFFIX = '-0000-1000-8000-00805f9b34fb';
+/** Any Bluetooth identifier, in one form: 0x2ad2 and '00002ad2-0000-1000-…' both give '2ad2'. */
+export const short = (id) => {
+  const text = typeof id === 'number' ? id.toString(16).padStart(4, '0') : id.toLowerCase();
+  return text.startsWith('0000') && text.endsWith(SUFFIX) ? text.slice(4, 8) : text;
+};
+const wahoo = (n) => `a026${n}-0a7d-4ab3-97fa-f1500f9feb8b`;
+const zwift = (n) => `0000000${n}-19ca-4651-86e5-fa29dcdd09d1`;
+
+export const SERVICE = { trainer: 0x1826, power: 0x1818, heart: 0x180d, wahoo: wahoo('ee0d'), zwift: 0xfc82, zwiftOld: zwift(1) };
+export const CHANNEL = {
+  bikeData: 0x2ad2, control: 0x2ad9, power: 0x2a63, heart: 0x2a37,
+  wahooButtons: wahoo('e03c'), wahooGears: wahoo('e03a'),
+  zwiftButtons: zwift(2), zwiftSend: zwift(3), zwiftAnswers: zwift(4),
+};
+
+/** Trainer, 2ad2 -> { speed (m/s), cadence (rpm), watts }, each missing if not sent. Two bytes of flags say which fields follow. */
+export function readBike(view) {
+  const flags = view.getUint16(0, true), out = {};
+  let i = 2;
+  if (!(flags & 1)) { out.speed = view.getUint16(i, true) / 360; i += 2; } // sent in 1/100 km/h
+  if (flags & 2) i += 2; // average speed
+  if (flags & 4) { out.cadence = view.getUint16(i, true) / 2; i += 2; }
+  if (flags & 8) i += 2; // average cadence
+  if (flags & 16) i += 3; // distance
+  if (flags & 32) i += 2; // resistance level
+  if (flags & 64) out.watts = view.getInt16(i, true);
+  return out;
+}
+
+/** Power meter, 2a63 -> { watts, crank: { turns, time in 1/1024 s } }, the crank only if it is sent. */
+export function readPower(view) {
+  const flags = view.getUint16(0, true), out = { watts: view.getInt16(2, true) };
+  let i = 4;
+  if (flags & 1) i += 1; // left/right balance
+  if (flags & 4) i += 2; // torque
+  if (flags & 16) i += 6; // wheel turns
+  if (flags & 32) out.crank = { turns: view.getUint16(i, true), time: view.getUint16(i + 2, true) };
+  return out;
+}
+
+/** Cadence between two crank readings. Both 16-bit counters start again after 65535. */
+export function cadenceBetween(a, b) {
+  const turns = (b.turns - a.turns) & 0xffff, time = (b.time - a.time) & 0xffff;
+  return turns && time ? (turns * 1024 * 60) / time : 0;
+}
+
+/** Heart rate strap, 2a37 -> beats per minute, or null if it lost the skin. */
+export function readHeart(view) {
+  const flags = view.getUint8(0), bpm = flags & 1 ? view.getUint16(1, true) : view.getUint8(1);
+  return !bpm || ((flags >> 1) & 3) === 2 ? null : bpm;
+}
+
+/** Kickr Bike, a026e03a -> { front, fronts, rear, rears }, counted from 1 and from the easiest; undefined for another message. */
+export function readGear(view) {
+  if (view.byteLength < 6 || !(view.getUint8(0) & 1)) return undefined;
+  const [front, rear, fronts, rears] = [2, 3, 4, 5].map((i) => view.getUint8(i));
+  return front < fronts && rear < rears ? { front: front + 1, fronts, rear: rear + 1, rears } : undefined;
+}
+
+/** Kickr Bike, a026e03c -> [[bit, pressed]]. Two bytes say which buttons follow, then one byte each: its top bit is set while pressed. */
+export function readKickrButtons(view) {
+  const mask = view.getUint16(0, true), out = [];
+  for (let bit = 0, i = 2; bit < 16 && i < view.byteLength; bit++) if (mask & (1 << bit)) out.push([bit, !!(view.getUint8(i++) & 0x80)]);
+  return out;
+}
+
+// Protobuf, as far as needed here: [field number, a number or a run of bytes]
+function* fields(bytes) {
+  let i = 0;
+  const number = () => {
+    let value = 0, scale = 1, byte;
+    do { byte = bytes[i++]; value += (byte & 127) * scale; scale *= 128; } while (byte & 128 && i < bytes.length);
+    return value;
+  };
+  while (i < bytes.length) {
+    const key = number(), kind = key & 7;
+    if (kind === 0) yield [key >> 3, number()];
+    else if (kind === 2) { const size = number(); yield [key >> 3, bytes.subarray(i, (i += size))]; } else return;
+  }
+}
+const signed = (n) => (n % 2 ? -(n + 1) / 2 : n / 2);
+const SIDES = { L: ['up', 'left', 'right', 'down'], R: ['Y', 'Z', 'A', 'B'] };
+const BITS = { 'L.left': 0, 'L.up': 1, 'L.right': 2, 'L.down': 3, 'R.A': 4, 'R.B': 5, 'R.Y': 6, 'R.Z': 7, 'L.side': 8, 'R.side': 12 };
+
+/** Zwift controllers -> { down: Set of buttons, L, R: paddles from -100 to 100 }, or null for another message. A 0 means pressed.
+ *  Older controllers speak for one side at a time (07); newer ones for both (23). */
+export function readPad(view) {
+  const bytes = new Uint8Array(view.buffer, view.byteOffset, view.byteLength), body = bytes.subarray(1);
+  const out = { down: new Set(), L: 0, R: 0 };
+  if (bytes[0] === 0x07) {
+    const f = new Map(fields(body)), side = f.get(1) === 0 ? 'R' : 'L';
+    SIDES[side].forEach((name, i) => { if (f.get(i + 2) === 0) out.down.add(`${side}.${name}`); });
+    if (f.get(6) === 0) out.down.add(`${side}.side`);
+    out[side] = signed(f.get(8) ?? 0);
+    return out;
+  }
+  if (bytes[0] !== 0x23) return null;
+  for (const [number, value] of fields(body)) {
+    if (number === 1) for (const [name, bit] of Object.entries(BITS)) if (!(Math.floor(value / 2 ** bit) % 2)) out.down.add(name);
+    if (number === 3) { const f = new Map(fields(value)), side = 'LR'[f.get(1) ?? 0]; if (side) out[side] = signed(f.get(2) ?? 0); }
+  }
+  return out;
+}
+
+/** Command that makes a trainer feel a road: slope in percent, rolling resistance, air drag in kg/m. No wind. */
+export function slopeCommand(percent, { rolling = 0.005, air = 0.24 } = {}) {
+  const view = new DataView(new ArrayBuffer(7));
+  view.setUint8(0, 0x11);
+  view.setInt16(3, Math.round(percent * 100), true);
+  view.setUint8(5, Math.round(rolling * 10000));
+  view.setUint8(6, Math.round(air * 100));
+  return new Uint8Array(view.buffer);
+}

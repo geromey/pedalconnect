@@ -1,0 +1,139 @@
+// Bluetooth devices that do not exist, for tests and for working without a bike. They answer commands, and speak the same bytes as real ones.
+import { SERVICE, CHANNEL, short } from './signals.js';
+import { roadForce } from './motion.js';
+
+const TICK = 250; // ms, as the real Kickr Bike and Assioma pedals
+const low = (n) => n & 255, high = (n) => (n >> 8) & 255;
+const failure = (name, message) => Object.assign(new Error(message), { name });
+
+class SimChannel extends EventTarget {
+  constructor(device, uuid, written) { super(); Object.assign(this, { device, uuid: short(uuid), written, listening: false }); this.properties = { notify: true, write: !!written }; }
+  async startNotifications() { this.check(); this.listening = true; this.started?.(); return this; }
+  check() { if (!this.device.gatt.connected) throw failure('NetworkError', 'GATT Server is disconnected.'); }
+  async writeValueWithResponse(data) { this.check(); this.written(new Uint8Array(data.buffer ? data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) : data)); }
+  writeValueWithoutResponse(data) { return this.writeValueWithResponse(data); }
+  /** Sends bytes to the page */
+  say(bytes) {
+    if (!this.listening || !this.device.gatt.connected) return;
+    this.value = new DataView(Uint8Array.from(bytes).buffer);
+    this.dispatchEvent(new Event('characteristicvaluechanged'));
+  }
+}
+
+/** One device. parts: { service: { channel: what to do with bytes written to it, or null } } */
+export class SimDevice extends EventTarget {
+  constructor(name, parts, tick = () => {}) {
+    super();
+    this.id = this.name = name; this.tick = tick; this.asleep = false; this.channels = {};
+    this.parts = Object.entries(parts).map(([uuid, channels]) => ({ uuid, channels: Object.entries(channels).map(([id, written]) => (this.channels[id] = new SimChannel(this, id, written))) }));
+    const services = () => this.parts.map(({ uuid, channels }) => ({
+      uuid,
+      getCharacteristic: async (id) => channels.find((c) => c.uuid === short(id)) ?? Promise.reject(failure('NotFoundError', `No characteristic ${short(id)}`)),
+      getCharacteristics: async () => channels,
+    }));
+    this.gatt = {
+      connected: false,
+      connect: async () => {
+        if (this.asleep) throw failure('NetworkError', 'Connection failed');
+        this.gatt.connected = true;
+        this.timer ??= setInterval(() => this.tick(TICK / 1000), TICK);
+        return { getPrimaryService: async (id) => services().find((s) => s.uuid === short(id)) ?? Promise.reject(failure('NotFoundError', `No service ${short(id)}`)), getPrimaryServices: async () => services() };
+      },
+      disconnect: () => {
+        if (!this.gatt.connected) return;
+        this.gatt.connected = false; clearInterval(this.timer); this.timer = undefined;
+        for (const channel of Object.values(this.channels)) channel.listening = false;
+        this.dispatchEvent(new Event('gattserverdisconnected'));
+      },
+    };
+  }
+  offers(uuid) { return this.parts.some((p) => p.uuid === short(uuid)); }
+  /** Out of range or flat, until wake() */
+  drop() { this.asleep = true; this.gatt.disconnect(); }
+  wake() { this.asleep = false; }
+}
+
+const ids = Object.fromEntries([...Object.entries(CHANNEL)].map(([name, uuid]) => [name, short(uuid)]));
+const service = Object.fromEntries(Object.entries(SERVICE).map(([name, uuid]) => [name, short(uuid)]));
+
+/** { bluetooth, rider, devices, press(button, on), paddles }. choose(devices) picks one, as the browser's list would: null closes it.
+ *  rider.holds: 'watts' (they stay, the speed follows) or 'cadence' (it stays, the watts follow the road: what a rider does in one gear). */
+export function createSimulator({ choose = (devices) => devices[0] } = {}) {
+  const rider = { holds: 'watts', watts: 0, cadence: 0, heartRate: 120, mass: 85, development: 5.9 }; // development: meters per pedal turn
+  const road = { slope: 0, felt: 0, speed: 0 }, commands = [], pads = { play: { down: new Set(), L: 0, R: 0 } };
+  let refuses = null; // command the trainer refuses
+
+  function ride(seconds) {
+    road.felt += (road.slope - road.felt) * Math.min(1, seconds / 1.2); // a real one takes a moment
+    if (rider.holds === 'cadence') {
+      road.speed = (rider.cadence / 60) * rider.development;
+      rider.watts = Math.max(0, roadForce(road.felt, road.speed, rider) * road.speed);
+    } else road.speed = Math.max(0, road.speed + ((rider.watts / Math.max(1.5, road.speed) - roadForce(road.felt, road.speed, rider)) / rider.mass) * seconds);
+  }
+
+  const makeTrainer = (name, more = {}, start = () => {}) => {
+    const device = new SimDevice(name, {
+      [service.trainer]: {
+        [ids.bikeData]: null,
+        [ids.control]: (bytes) => {
+          commands.push([...bytes]);
+          const result = bytes[0] === refuses ? 2 : 1;
+          if (bytes[0] === 0x11 && result === 1) road.slope = new DataView(bytes.buffer).getInt16(3, true) / 100;
+          setTimeout(() => device.channels[ids.control].say([0x80, bytes[0], result]), 20);
+        },
+      }, ...more,
+    }, (seconds) => {
+      ride(seconds);
+      const speed = Math.round(road.speed * 360), cadence = Math.round(rider.cadence * 2), watts = Math.round(rider.watts);
+      device.channels[ids.bikeData].say([0x44, 0, low(speed), high(speed), low(cadence), high(cadence), low(watts), high(watts)]); // the flags of the real Kickr Bike
+    });
+    start(device);
+    return device;
+  };
+
+  const trainer = makeTrainer('Simulated trainer');
+  const bike = makeTrainer('KICKR BIKE (simulated)', { [service.wahoo]: { [ids.wahooButtons]: null, [ids.wahooGears]: null } }, (d) => {
+    d.channels[ids.wahooGears].started = () => setTimeout(() => d.channels[ids.wahooGears].say([7, 0, 1, 2, 2, 13]), 5); // a recorded gear
+  });
+
+  let turns = 0, sent = { turns: 0, time: 0 }, clock = 0;
+  const pedals = new SimDevice('Simulated pedals', { [service.power]: { [ids.power]: null } }, (seconds) => {
+    const before = turns;
+    turns += (rider.cadence / 60) * seconds; clock += seconds;
+    if (Math.floor(turns) > Math.floor(before)) sent = { turns: Math.floor(turns) & 0xffff, time: Math.round((clock - ((turns % 1) * 60) / rider.cadence) * 1024) & 0xffff };
+    const watts = Math.round(rider.watts * 1.02); // before the losses of the chain
+    pedals.channels[ids.power].say([0x23, 0, low(watts), high(watts), 0x64, low(sent.turns), high(sent.turns), low(sent.time), high(sent.time)]);
+  });
+  const strap = new SimDevice('Simulated heart rate strap', { [service.heart]: { [ids.heart]: null } }, () => strap.channels[ids.heart].say([0x06, Math.round(rider.heartRate)]));
+
+  let greeted = false;
+  const ORDER = { L: ['up', 'left', 'right', 'down', 'side'], R: ['Y', 'Z', 'A', 'B', 'side'] };
+  const controllers = new SimDevice('Zwift Play (simulated)', { [service.zwiftOld]: { [ids.zwiftButtons]: null, [ids.zwiftSend]: (bytes) => { greeted = new TextDecoder().decode(bytes) === 'RideOn'; }, [ids.zwiftAnswers]: null } });
+  const zigzag = (n) => { let v = n < 0 ? -2 * n - 1 : 2 * n; const out = []; do { out.push((v & 127) | (v > 127 ? 128 : 0)); v >>= 7; } while (v); return out; };
+  /** The recorded, older format speaks for one side at a time; the page adds nothing from the other side, so only one is used at once. */
+  const sayPad = (side) => { if (greeted) controllers.channels[ids.zwiftButtons].say([7, 8, side === 'R' ? 0 : 1, ...ORDER[side].flatMap((name, i) => [16 + 8 * i, pads.play.down.has(`${side}.${name}`) ? 0 : 1]), 0x38, 1, 0x40, ...zigzag(pads.play[side]), 0x48, 0]); };
+
+  const devices = { trainer, bike, pedals, strap, controllers };
+  const matches = (device, { filters, acceptAllDevices }) => acceptAllDevices || filters.some((f) => (f.services ?? []).every((s) => device.offers(s)) && (!f.namePrefix || device.name.startsWith(f.namePrefix)));
+  return {
+    rider, devices, commands,
+    get slope() { return road.slope; }, // the last one received
+    get speed() { return road.speed; },
+    refuse(command) { refuses = command; },
+    press(id, on) {
+      const [kind, ...rest] = id.split('.'), name = rest.join('.');
+      if (kind === 'kickr') bike.channels[ids.wahooButtons].say([low(1 << name), high(1 << name), on ? 0x81 : 1]);
+      else { pads.play.down[on ? 'add' : 'delete'](name); sayPad(name[0]); }
+    },
+    paddle(side, value) { pads.play[side] = value; sayPad(side); }, // -100 to 100
+    /** Stops the timers of every device */
+    stop() { for (const device of Object.values(devices)) device.gatt.disconnect(); },
+    bluetooth: {
+      async requestDevice(request) {
+        const picked = await choose(Object.values(devices).filter((d) => matches(d, request)));
+        if (!picked) throw failure('NotFoundError', 'User cancelled the requestDevice() chooser.');
+        return picked;
+      },
+    },
+  };
+}

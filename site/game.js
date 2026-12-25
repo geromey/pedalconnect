@@ -1,0 +1,120 @@
+// The demo: a small game on the profile of a stage. It uses the library as any game would.
+import { createRide, Motion } from './src/index.js';
+import { createPanel } from './src/panel.js';
+import { createSimulator } from './src/simulator.js';
+import './config.js';
+
+const $ = (id) => document.getElementById(id);
+const ride = createRide({ actions: { hop: 'Hop', bell: 'Bell' }, controls: ['brake', 'gears'], storageKey: 'pedalconnect-demo' });
+const motion = new Motion({ mass: ride.mass });
+motion.distance = 760; // at the foot of the longest climb
+
+// --- The road: slopes in percent, one per 100 m, that bring it back to its starting height ---
+const PART = 100, SLOPES = [0, 2, 4, 6, 3, -2, -5, -3, 0, 3, 5, 8, 9, 5, 0, -4, -7, -8, -6, -2, 1, 0, -1, -1, -2, -4, -1, 0];
+const LAP = SLOPES.length * PART, HEIGHTS = SLOPES.reduce((all, s) => [...all, all.at(-1) + s], [0]);
+SLOPES[SLOPES.length - 1] -= HEIGHTS.at(-1); HEIGHTS[HEIGHTS.length - 1] = 0; // closes the lap
+const part = (x) => Math.floor((((x % LAP) + LAP) % LAP) / PART);
+const slopeAt = (x) => SLOPES[part(x)];
+const heightAt = (x) => { const i = part(x), along = (((x % LAP) + LAP) % LAP) - i * PART; return HEIGHTS[i] + (SLOPES[i] * along) / 100; };
+const COBBLES = 180, COBBLE = 5; // a patch every 180 m, 5 m long
+const color = (s) => (s < 0 ? '#c4d0da' : s < 3 ? '#ffe57a' : s < 6 ? '#ffb11f' : '#e2572b');
+
+// --- Actions ---
+let height = 0, rise = 0, hops = 0, patch = Math.floor(motion.distance / COBBLES), rough = 0, turned = 0;
+const rings = [];
+const act = { hop() { if (height === 0) rise = 4.2; }, bell() { rings.push(performance.now()); ding(); } };
+let sound;
+function ding() { try { sound ??= new AudioContext(); const o = sound.createOscillator(), g = sound.createGain(), t = sound.currentTime; o.frequency.value = 2100; g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.7); o.connect(g).connect(sound.destination); o.start(); o.stop(t + 0.7); } catch {} } // no sound: not needed
+ride.on('action', (name) => act[name]());
+
+// --- Devices ---
+let sim = null, chosen = null;
+$('real').onclick = () => ride.add();
+$('fake').onclick = async () => {
+  sim ??= createSimulator({ choose: () => sim.devices[chosen] });
+  for (chosen of ['trainer', 'controllers']) if (!ride.devices.some((d) => d.bluetooth === sim.devices[chosen])) await ride.add({ bluetooth: sim.bluetooth });
+  push();
+};
+const push = () => { if (!sim) return; Object.assign(sim.rider, { watts: +$('simWatts').value, cadence: +$('simCadence').value }); $('simWattsShown').textContent = `${$('simWatts').value} W`; $('simCadenceShown').textContent = `${$('simCadence').value} rpm`; };
+$('simWatts').oninput = $('simCadence').oninput = push;
+const tap = (id) => { sim?.press(id, true); setTimeout(() => sim?.press(id, false), 80); }; // through the simulated controller, as a real press
+$('hop').onclick = () => tap('play.R.A'); $('bell').onclick = () => tap('play.R.B');
+$('unplug').onclick = () => { sim.devices.trainer.drop(); setTimeout(() => sim.devices.trainer.wake(), 2000); };
+addEventListener('keydown', (e) => {
+  if (e.repeat || e.target.closest('input, select, button, dialog, a')) return;
+  if (e.code === 'Space') { if (!ride.devices.length) return; e.preventDefault(); act.hop(); }
+  if (e.key.toLowerCase() === 'b') act.bell();
+});
+ride.on('change', () => {
+  $('real').disabled = ride.adding || !ride.supported; $('fake').disabled = ride.adding;
+  $('sim').hidden = !sim || !ride.devices.some((d) => d.bluetooth === sim.devices.trainer);
+  const lost = ride.devices.find((d) => !d.connected);
+  $('message').textContent = lost ? `${lost.name} is lost. Trying again…` : ride.message || (ride.devices.length ? `Connected: ${ride.devices.map((d) => d.name).join(', ')}.` : ride.supported ? '' : 'This browser cannot use Bluetooth. Use Chrome or Edge to connect a trainer.');
+});
+ride.emit('change');
+createPanel(ride, $('panel'));
+$('menu').onclick = () => $('settings').showModal(); $('shut').onclick = () => $('settings').close();
+
+// --- Drawing ---
+const canvas = $('profile'), g = canvas.getContext('2d'), INK = '#16202b';
+let wide = 0, tall = 0;
+new ResizeObserver(() => { const k = Math.min(2, devicePixelRatio || 1); wide = canvas.clientWidth; tall = canvas.clientHeight; canvas.width = wide * k; canvas.height = tall * k; g.setTransform(k, 0, 0, k, 0, 0); draw(performance.now()); }).observe(canvas);
+
+function draw(now) {
+  const at = motion.distance, zoom = Math.max(1.6, wide / 620), up = zoom * 3.2, back = (wide * 0.3) / zoom; // heights drawn 3.2 times larger
+  const low = Math.min(...HEIGHTS), high = Math.max(...HEIGHTS), room = tall - 105, scale = Math.min(up, room / (high - low));
+  const X = (x) => (x - at + back) * zoom, Y = (x) => tall - 22 - (heightAt(x) - low) * scale;
+  g.clearRect(0, 0, wide, tall);
+  const first = Math.floor((at - back) / PART), last = Math.ceil((at - back + wide / zoom) / PART);
+  for (let i = first; i < last; i++) {
+    const a = i * PART, s = slopeAt(a), y = [Y(a), Y(a) - s * scale];
+    g.fillStyle = color(s); g.beginPath(); g.moveTo(X(a), y[0]); g.lineTo(X(a + PART) + 0.6, y[1]); g.lineTo(X(a + PART) + 0.6, tall); g.lineTo(X(a), tall); g.fill();
+    g.strokeStyle = 'rgb(22 32 43 / .22)'; g.lineWidth = 1; g.beginPath(); g.moveTo(X(a), y[0]); g.lineTo(X(a), tall); g.stroke();
+    g.fillStyle = INK; g.font = "600 18px 'Barlow Condensed', sans-serif"; g.textAlign = 'center';
+    if (tall - Math.max(...y) > 14) g.fillText(`${Math.round(s * 10) / 10}%`, X(a + PART / 2), tall - 8);
+  }
+  g.strokeStyle = INK; g.lineWidth = 3; g.lineJoin = 'round'; g.beginPath();
+  for (let i = first; i <= last; i++) g.lineTo(X(i * PART), Y(i * PART)); g.stroke();
+  for (let i = Math.floor((at - back) / COBBLES); i * COBBLES < last * PART; i++) { // cobbles
+    if (i <= 0) continue;
+    g.fillStyle = INK; for (let k = 0; k <= COBBLE; k += 1.25) { const x = i * COBBLES + k; g.beginPath(); g.arc(X(x), Y(x) - 1, 3.4, Math.PI, 0); g.fill(); }
+  }
+  drawRider(X(at), Y(at) - height * 26, -Math.atan((slopeAt(at) * scale) / (PART * zoom)), now);
+}
+
+function drawRider(x, y, tilt, now) {
+  const r = 12, crank = [0, -r], pedal = (a) => [crank[0] + 6 * Math.cos(a), crank[1] + 6 * Math.sin(a)], hip = [-7, -34], hand = [15, -29], neck = [9, -49];
+  g.save(); g.translate(x, y - 1 - (rough > 0 ? Math.random() * 3 : 0)); g.rotate(tilt); g.lineCap = 'round'; g.lineJoin = 'round';
+  const line = (style, width, ...points) => { g.strokeStyle = style; g.lineWidth = width; g.beginPath(); for (const p of points) g.lineTo(...p); g.stroke(); };
+  const leg = (a, style) => { const [px, py] = pedal(a), mx = (hip[0] + px) / 2, my = (hip[1] + py) / 2, dx = px - hip[0], dy = py - hip[1], d = Math.hypot(dx, dy), bend = Math.sqrt(Math.max(0, 14 ** 2 - (d / 2) ** 2)); line(style, 4, hip, [mx + (dy / d) * bend, my - (dx / d) * bend], [px, py]); };
+  leg(turned + Math.PI, '#56616d');
+  for (const c of [-16, 17]) { g.strokeStyle = INK; g.lineWidth = 2.4; g.fillStyle = '#fff'; g.beginPath(); g.arc(c, -r, r, 0, 7); g.fill(); g.stroke(); const a = motion.distance * 1.4; line('#8593a0', 1, [c + r * Math.cos(a), -r + r * Math.sin(a)], [c - r * Math.cos(a), -r - r * Math.sin(a)]); }
+  line('#1c63c9', 3, [-16, -r], [-7, -30], [12, -27], crank, [-16, -r]); line('#1c63c9', 3, crank, [-7, -30]); line('#1c63c9', 3, [17, -r], [12, -27], hand);
+  leg(turned, INK); line('#d9481c', 8, hip, neck); line('#d9481c', 4, neck, [12, -38], hand);
+  g.fillStyle = INK; g.beginPath(); g.arc(14, -56, 6.5, 0, 7); g.fill(); g.fillStyle = '#ffd100'; g.beginPath(); g.arc(13.5, -57.5, 7, Math.PI * 0.95, Math.PI * 1.95); g.fill();
+  for (const t of rings) { const age = (now - t) / 700; if (age < 1) { g.globalAlpha = 1 - age; g.strokeStyle = INK; g.lineWidth = 2; for (const k of [10, 18]) { g.beginPath(); g.arc(hand[0], hand[1], k + age * 24, -0.9, 0.5); g.stroke(); } g.globalAlpha = 1; } }
+  g.restore();
+}
+
+// --- The game ---
+let last = performance.now(), wrote = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const seconds = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now;
+  const { watts, cadence, brake } = ride.read(), slope = slopeAt(motion.distance);
+  ride.setSlope(ride.devices.length ? slope : 0, { speed: motion.speed });
+  const moving = motion.speed > 0 || watts > 0 || height > 0 || rings.length;
+  motion.step(seconds, { watts, slope, brake });
+  turned += ((cadence ?? 0) * Math.PI * 2 * seconds) / 60;
+  if (rise || height) { height = Math.max(0, height + rise * seconds); rise = height ? rise - 11 * seconds : 0; }
+  rough -= seconds;
+  const next = Math.floor(motion.distance / COBBLES);
+  if (next !== patch) { patch = next; if (height > 0) $('hops').textContent = ++hops; else rough = 0.5; }
+  while (rings.length && now - rings[0] > 700) rings.shift();
+  if (moving) draw(now);
+  if (now - wrote < 250) return; // easier to read
+  wrote = now;
+  for (const [id, text] of Object.entries({ watts, cadence: Math.round(cadence ?? 0), slope: slope.toFixed(1), speed: Math.round(motion.speed * 3.6) })) $(id).textContent = text;
+}
+requestAnimationFrame(frame);
+document.fonts?.ready.then(() => draw(performance.now()));
