@@ -3,7 +3,7 @@ import { createRide, VERSION } from './src/index.js';
 import { PADDLES, everyButton, layoutsOf } from './src/buttons.js';
 import { createSimulator } from './src/simulator.js';
 import { about, el } from './src/panel.js';
-import { Recorder, writeCapture, readCapture, decodeCapture, anonymous } from './src/capture.js';
+import { Recorder, writeCapture, decodeCapture, anonymous } from './src/capture.js';
 import { comparePower, held, measureSlope, settled } from './src/analysis.js';
 import { Sender } from './send.js';
 import { gearText } from './gear.js';
@@ -69,7 +69,7 @@ const TESTS = {
     },
   },
 };
-function compared([a, b], all, each = []) {
+function compared([a, b], all, each) {
   const row = (name, c) => [name, ...(c ? [whole(c.a), whole(c.b), `${c.difference > 0 ? '+' : ''}${one(c.difference)}%`] : ['–', '–', '–'])];
   return { verdict: `${b}: ${one(Math.abs(all.difference))}% ${all.difference > 0 ? 'more' : 'less'} than ${a}.`, table: [['', `${a}, W`, `${b}, W`, 'Difference'], ...each.map(([n, c]) => row(n, c)), row('Whole recording', all)],
     notes: [all.delay ? `${all.delay > 0 ? b : a} reacts about ${Math.abs(all.delay)} s later. The comparison allows for it.` : '', 'Pedals measure before the chain: a trainer that measures after it reads a little less, even if both are right.'] };
@@ -190,9 +190,9 @@ function go(key) {
 function drawStart() {
   const start = (yes) => { agreed = yes; drawSending(); go('devices'); };
   return [el('p', {}, 'Check a cadence sensor or heart rate strap live, or test a trainer, pedals or controllers in five to ten minutes.'), el('p', {}, 'Your results help PedalConnect support more devices. They can be sent to us after each test.'),
-    el('ul', {}, el('li', {}, 'Sent: what your devices say (power, cadence, speed, gears, buttons), the test results, the model and remarks you type, and your browser’s version.'), el('li', {}, 'Never sent: your name, your heart rate, or the serial number in a device’s name.'), el('li', {}, 'At Finish you can request an email when your device is supported. We keep the address separately and delete it with your results.'), el('li', {}, 'You can read it all before the end, and delete it from this page later.')),
+    el('ul', {}, el('li', {}, 'Sent: what your devices say (power, cadence, speed, gears, buttons, steering), the test results, the model and remarks you type, and your browser’s version.'), el('li', {}, 'Never sent: your name, your heart rate, or the serial number in a device’s name.'), el('li', {}, 'At Finish you can request an email when your device is supported. We keep the address separately and delete it with your results.'), el('li', {}, 'You can read it all before the end, and delete it from this page later.')),
     el('div', { className: 'row' }, button('Start and send my results', () => start(true), { className: 'button main' }), button('Start without sending', () => start(false))),
-    ...(sender.sent.length ? [el('p', {}, `This browser has already sent ${sender.sent.length} recording${sender.sent.length === 1 ? '' : 's'}. `, button('Delete what I sent', forget))] : []), opener()];
+    ...(sender.sent.length ? [el('p', {}, `This browser has already sent ${sender.sent.length} recording${sender.sent.length === 1 ? '' : 's'}. `, button('Delete what I sent', forget))] : [])];
 }
 const add = async (options) => { recorder ??= new Recorder(ride); await ride.add(options); if (!ride.devices.length && !recorder.events.length) { recorder.stop(); recorder = null; } draw(); };
 async function pretend() {
@@ -206,6 +206,7 @@ function drawDevices() {
     el('ul', { className: 'devices' }, ...devices.map((d) => el('li', {}, el('div', {}, el('strong', {}, d.name), el('small', {}, about(d))), button('Remove', () => ride.remove(d), { ariaLabel: `Remove ${d.name}` })))),
     el('div', { className: 'row' }, button(devices.length ? 'Connect another device' : 'Connect a device', () => add(), { disabled: off, className: devices.length ? 'button' : 'button main' }), button('My device is not in the list', () => add({ explore: true }), { disabled: off }), button('Try with simulated devices', pretend, { disabled: ride.adding })),
     el('p', { role: 'status' }, !ride.supported ? 'This browser cannot use Bluetooth. Use Chrome or Edge on a computer or an Android phone.' : ride.adding ? 'Pick your device in the browser’s list…' : ride.message),
+    ...(devices.some((d) => d.kinds.has('steering')) ? [el('p', {}, 'Turn your front wheel left, then right, and check the live reading above. You can go straight to Finish.')] : []),
     devices.some((d) => d.kinds.has('csc') || d.kinds.has('heart'))
       ? el('p', {}, 'Check the live readings above. Turn the pedals, then stop. Wear your strap to see your heart rate. A dash means no recent reading. You can go straight to Finish.')
       : el('p', {}, 'Have pedals or controllers too? Connect the trainer first, then each of them.')];
@@ -235,20 +236,6 @@ async function forget() {
   try { await sender.forget(); email = ''; agreed = agreed && false; draw(); drawSending(); } catch (error) { alert(`Not deleted: ${error.message}`); }
 }
 function save() { const url = URL.createObjectURL(new Blob([text()], { type: 'application/json' })); el('a', { href: url, download: `pedalconnect-${(form.model || 'capture').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.json` }).click(); setTimeout(() => URL.revokeObjectURL(url), 60000); }
-function opener() {
-  const out = el('div'), input = el('input', { type: 'file', accept: '.json', ariaLabel: 'Recording to open' });
-  input.onchange = async () => {
-    const file = input.files[0]; if (!file) return;
-    try {
-      const capture = readCapture(await file.text()), { devices } = decodeCapture(capture), list = Object.values(devices), sources = list.filter((d) => d.samples.some((s) => s.watts !== undefined)), all = sources.length >= 2 && comparePower(sources[0].samples, sources[1].samples);
-      out.replaceChildren(...show({ verdict: `${capture.model || 'No model'}${capture.simulated ? ', simulated' : ''}, ${whole((capture.events.at(-1)?.[0] ?? 0) / 60)} min`, table: [['', 'Average, W', 'Highest, W', 'Highest, rpm', 'Button presses'], ...list.map((d) => {
-        const watts = d.samples.filter((s) => s.watts !== undefined), highest = (key) => whole(d.samples.reduce((m, s) => Math.max(m, s[key] ?? -Infinity), -Infinity));
-        return [d.name, whole(average(watts, 'watts')), highest('watts'), highest('cadence'), String(d.buttons.filter((b) => b.down).length)];
-      })] }), ...(all ? show(compared(sources.map((d) => d.name), all)) : []));
-    } catch (error) { out.replaceChildren(el('p', {}, error.message)); }
-  };
-  return el('details', {}, el('summary', {}, 'Open a saved recording'), input, out);
-}
 
 // --- Drawing ---
 function drawStep(focus) {
@@ -280,6 +267,7 @@ function fillLive() {
     if (d.kinds.has('trainer') || d.kinds.has('power')) values.push(`${live ? whole(r.watts) : '–'} W`);
     if (values.length || d.kinds.has('csc')) values.push(`${live ? whole(r.cadence) : '–'} rpm`);
     if (d.kinds.has('heart')) values.push(`${r.pulse(now) ?? '–'} bpm`);
+    if (d.kinds.has('steering')) values.push(r.steer ? `${whole(Math.abs(r.steer) * 100)}% ${r.steer < 0 ? 'left' : 'right'}` : 'Straight');
     if (r.gear) values.push(gearText(r.gear));
     b.textContent = values.join(', ') || 'Ready';
   }

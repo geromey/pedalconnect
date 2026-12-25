@@ -1,5 +1,5 @@
 // Remembers what one device last said. Used live and to read captures back, so that a replay tests the real thing.
-import { CHANNEL, short, readBike, readPower, readCsc, cadenceBetween, readHeart, readGear, readKickrButtons, readStagesButtons, readSquareButtons, readTacxButtons, readCycplusButtons, readOpenButtons, readPad } from './signals.js';
+import { CHANNEL, short, readBike, readPower, readCsc, cadenceBetween, readHeart, readGear, readKickrButtons, readStagesButtons, readSquareButtons, readAngle, readTacxButtons, readCycplusButtons, readOpenButtons, readPad } from './signals.js';
 import { layoutOf } from './bikes.js';
 
 const CRANK_STOPPED = 3000; // ms without a crank turn: the legs are at rest
@@ -7,6 +7,7 @@ const id = Object.fromEntries(Object.entries(CHANNEL).map(([name, uuid]) => [nam
 
 // OpenBikeControl sends a few things that are not on or off
 const OPEN_BRAKE = 0x1a, OPEN_ANGLE = 0x1b, FULL_TURN = 30; // degrees that count as steering all the way: a choice, not in the standard
+const STRAIGHT = 2; // degrees around the middle where a plate under the wheel does not steer: a choice too
 const share = (n) => Math.max(-1, Math.min(1, n));
 
 export class Reader {
@@ -60,6 +61,12 @@ export class Reader {
       case id.tacxButtons: return this.change('tacx', readTacxButtons(view));
       case id.stagesButtons: return this.hold('stages', readStagesButtons(view));
       case id.eliteButtons: return this.hold('elite', readSquareButtons(view));
+      case id.eliteAngle: {
+        const angle = readAngle(view);
+        if (angle === null) return null;
+        this.steer = share((Math.sign(angle) * Math.max(0, Math.abs(angle) - STRAIGHT)) / (FULL_TURN - STRAIGHT));
+        return 'steering';
+      }
       case id.serial: {
         const pressed = readCycplusButtons(view);
         return pressed && this.hold('serial', pressed.bits.map((bit) => `${pressed.side}.${bit}`));

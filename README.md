@@ -36,7 +36,7 @@ The panel lets the player connect devices and configure buttons and resistance. 
 
 In your game loop, read `steer` and `brake` from `ride.read()`. To control resistance, call `ride.setSlope(percent, { speed })` with the road gradient in percent and speed in m/s. When the session ends, stop the loop and call `await ride.close()`.
 
-For a page without modules, copy `node_modules/pedalconnect/dist/pedalconnect.js` into your site and load it with a script tag. Use `PedalConnect.createRide()` and `PedalConnect.createPanel()`.
+For a page without modules, copy `node_modules/pedalconnect/dist/pedalconnect.js` into your site and load it with a script tag. Copy `sterzo-codes.js` next to it if your players may steer with an Elite Sterzo Smart. Use `PedalConnect.createRide()` and `PedalConnect.createPanel()`.
 
 To let the player assign buttons to game actions, replace the `createRide()` line above with the following code. Your game supplies the `play` function.
 
@@ -103,6 +103,8 @@ The file is marked as virtual cycling. `encodeFit(points)` writes a file from yo
 | `on(event, listener)` | `change`, `action`, `hold`, `button`, `lost`, `gear`, `data`, `frame`. Returns a function that stops listening |
 
 A standalone Cycling Speed and Cadence (CSC) sensor supplies cadence from crank turns. Wheel turns alone give no cadence. The ride uses the power source’s cadence first, then another live sensor. Without a fresh reading, cadence returns to `null` after four seconds and heart rate after five.
+
+The Elite Sterzo Smart and Elite Rizer steer through `steer`, as the buttons and paddles do. They follow [published formats](https://github.com/geromey/pedalconnect/blob/main/devices/smart-trainers.md#steering-accessories) and have not been tried for real yet.
 
 The demo, Smart bikes and Pain Cave show chainring and sprocket positions when a bike or trainer reports them on the [KICKR gear channel](https://github.com/geromey/pedalconnect/blob/main/devices/wahoo-kickr-bike-shift.md#gear). For example, `Chainring 2/2 · Sprocket 3/13` means the second of two chainrings and the third of thirteen sprockets, counting from the easiest. The message gives no tooth counts. In this case `ride.read().gear` returns `{ virtual: false, front: 2, fronts: 2, rear: 3, rears: 13 }`. Virtual gears and devices that send only power, speed or cadence provide no positions.
 

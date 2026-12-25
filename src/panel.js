@@ -19,7 +19,7 @@ const STYLE = `
 .pc-buttons { display: grid; grid-template-columns: minmax(6em, auto) 1fr 1fr; gap: .4em; align-items: center; } .pc-buttons select { width: 100%; min-width: 0; padding: .4em; }
 .pc-buttons .pc-down { background: var(--pc-accent); color: #16202b; border-radius: 3px; padding: .1em .4em; margin: 0 -.4em; }
 `;
-const WHAT = { trainer: 'power, cadence', power: 'power, cadence', csc: 'cadence if crank turns are available', heart: 'heart rate', buttons: 'buttons', gear: 'gear' };
+const WHAT = { trainer: 'power, cadence', power: 'power, cadence', csc: 'cadence if crank turns are available', heart: 'heart rate', buttons: 'buttons', gear: 'gear', steering: 'steering' };
 
 /** el('p', { className: 'x' }, 'text', child): text is always text, never HTML */
 export function el(tag, props = {}, ...children) { const node = Object.assign(document.createElement(tag), props); node.append(...children.filter((c) => c != null)); return node; }

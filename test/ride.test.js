@@ -166,3 +166,24 @@ test('a bike that says each press twice is only heard once', async () => {
   say(CHANNEL.zwiftButtons, 0x23, 8, 255, 255, 255, 255, 15); assert.equal(reader.layout, null, 'nothing pressed yet');
   say(CHANNEL.wahooButtons, 0, 0x80, 0x81); assert.equal(say(CHANNEL.zwiftButtons, 0x23, 8, 0xef, 255, 255, 255, 15), null); assert.deepEqual([...reader.down], ['kickrpro.15']);
 });
+
+test('Elite plates steer: the Rizer at once, the Sterzo once its question is answered', async () => {
+  for (const name of ['sterzo', 'rizer']) {
+    let pick; const sim = createSimulator({ choose: () => pick }), ride = createRide({ bluetooth: sim.bluetooth, storage: memory() }), sent = [];
+    ride.on('frame', ({ bytes, out }) => { if (out) sent.push([...bytes]); });
+    pick = sim.devices[name]; assert(await during(ride.add(), 3000), ride.message);
+    assert.deepEqual([...ride.devices[0].kinds], ['steering']); assert.equal(ride.devices[0].bike, null, 'not taken for a Square'); assert.deepEqual(ride.devices[0].notes, []);
+    assert.deepEqual(sent, name === 'sterzo' ? [[3, 0x10], [3, 0x11, 0x96, 0x9f], [2, 2]] : []);
+    const at = (degrees) => { sim.turn(degrees); return ride.read().steer; };
+    assert.deepEqual([at(0), at(1.5), at(16), at(-16), at(50), at(-50), at(NaN)].map((n) => n + 0), [0, 0, 0.5, -0.5, 1, -1, -1]);
+    sim.devices[name].drop(); await pass(100); assert.equal(ride.read().steer + 0, 0, 'straight once lost');
+    sim.devices[name].wake(); await pass(20000); assert(ride.devices[0].connected); assert.equal(at(16), 0.5, 'unlocked again after a dropout');
+    await during(ride.close());
+  }
+});
+
+test('a Sterzo that never answers does not block the page', async () => {
+  const sim = createSimulator({ choose: () => sim.devices.sterzo }), ride = createRide({ bluetooth: sim.bluetooth, storage: memory() });
+  sim.devices.sterzo.channels['347b0032-7635-408b-8918-8ff3949ce592'].say = () => {};
+  assert.equal(await during(ride.add(), 6000), null); assert(!ride.adding); assert.match(ride.message, /STERZO/);
+});

@@ -8,7 +8,8 @@
 | [Zwift Play](zwift-play.md), older firmware | Recorded frames | Does not apply | December 25, 2026, version 0.1.0 |
 | Zwift Play, recent firmware, and Zwift Ride | Made-up frames | Does not apply | Not yet |
 | Bluetooth cadence sensors | [Cycling Speed and Cadence Service](https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/CSCS_v1.0/out/en/index-en.html), simulated crank turns only | Does not apply | Not yet |
-| Other FTMS trainers, power meters, heart rate straps | The Bluetooth standard | Not yet | Not yet |
+| Other FTMS trainers: [the models, and what is known of each](smart-trainers.md) | The Bluetooth standard | Not yet | Not yet |
+| Other power meters, heart rate straps | The Bluetooth standard | Not yet | Not yet |
 
 - **Decoding tested**: recorded bytes give the right values in the automatic tests.
 - **Resistance measured**: the Resistance test of the Pain Cave gave a sound result. It finds the weight the trainer simulates, since the standard sends a slope without a weight.

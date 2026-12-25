@@ -18,7 +18,7 @@ export const CHANNEL = {
   bikeData: 0x2ad2, control: 0x2ad9, power: 0x2a63, csc: 0x2a5b, heart: 0x2a37,
   wahooButtons: wahoo('e03c'), wahooGears: wahoo('e03a'),
   zwiftButtons: zwift(2), zwiftSend: zwift(3), zwiftAnswers: zwift(4),
-  stagesButtons: '0c46be60-9c22-48ff-ae0e-c6eae1a2f4e5', eliteButtons: '347b0043-7635-408b-8918-8ff3949ce592', tacxButtons: 'fe031004-17d0-470a-8798-4ad3e1c1f35b', openButtons: 'd273f681-d548-419d-b9d1-fa0472345229',
+  stagesButtons: '0c46be60-9c22-48ff-ae0e-c6eae1a2f4e5', eliteButtons: '347b0043-7635-408b-8918-8ff3949ce592', eliteAngle: '347b0030-7635-408b-8918-8ff3949ce592', eliteSend: '347b0031-7635-408b-8918-8ff3949ce592', eliteAnswers: '347b0032-7635-408b-8918-8ff3949ce592', tacxButtons: 'fe031004-17d0-470a-8798-4ad3e1c1f35b', openButtons: 'd273f681-d548-419d-b9d1-fa0472345229',
   serial: '6e400003-b5a3-f393-e0a9-e50e24dcca9e',
 };
 
@@ -86,6 +86,9 @@ export const readStagesButtons = (view) => (view.getUint16(0, true) & 1 ? bitsOf
 
 /** Elite Square, 347b0043 -> [bit] of every button held. The three bytes before the mask are not understood. */
 export const readSquareButtons = (view) => bitsOf(view.getUint32(3));
+
+/** Elite Sterzo Smart and Rizer, 347b0030 -> degrees, to the right if positive, or null if it makes no sense. */
+export function readAngle(view) { const angle = view.getFloat32(0, true); return Math.abs(angle) <= 180 ? angle : null; }
 
 /** Tacx Neo Bike, fe031004 -> [[button, pressed]]. The first byte says which buttons follow, then one byte each: its top bit is set while pressed. */
 export function readTacxButtons(view) {

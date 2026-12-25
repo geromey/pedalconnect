@@ -4,7 +4,7 @@ import { Reader } from './reader.js';
 import { Trainer } from './trainer.js';
 import { BIKES, bikeOf, findBike, layoutOf } from './bikes.js';
 
-const NAMES = [...new Set(['KICKR', 'Zwift Play', ...BIKES.flatMap((bike) => bike.names)])]; // devices that may not announce a standard service
+const NAMES = [...new Set(['KICKR', 'Zwift Play', 'STERZO', 'Sterzo', 'RIZER', 'Rizer', ...BIKES.flatMap((bike) => bike.names)])]; // devices that may not announce a standard service
 const FILTERS = [...[SERVICE.trainer, SERVICE.power, SERVICE.csc, SERVICE.heart, SERVICE.open].map((id) => ({ services: [id] })), ...NAMES.map((namePrefix) => ({ namePrefix }))];
 // Only asked for when exploring an unknown device: battery, Tacx
 const OTHERS = [0x180f, '6e40fec1-b5a3-f393-e0a9-e50e24dcca9e'];
@@ -17,7 +17,7 @@ export class Device {
     this.bluetooth = bluetooth; // the browser's BluetoothDevice
     this.id = id;
     this.name = bluetooth.name || 'Unnamed device';
-    this.kinds = new Set(); // 'trainer', 'power', 'csc', 'heart', 'buttons', 'gear'
+    this.kinds = new Set(); // 'trainer', 'power', 'csc', 'heart', 'buttons', 'gear', 'steering'
     this.connected = false;
     this.notes = []; // what did not work
     this.services = null; // when exploring: { service: { channel: [properties] } }
@@ -139,6 +139,7 @@ export class Devices {
     }
     await part('heart', SERVICE.heart, (s) => listen(s, CHANNEL.heart));
     for (const [name, channel] of Object.entries(BUTTONS)) await buttons(name, SERVICE[name], (s) => listen(s, channel));
+    if (!device.bike) await part('steering', SERVICE.elite, (s) => this.unlock(device, s, listen));
     // Other devices have these two services for something else: a trainer with virtual gears has the first, and greeting it could change how it works
     if (!device.kinds.size || device.bike?.speaks.zwift) for (const id of [SERVICE.zwift, SERVICE.zwiftOld]) if (await buttons('zwift', id, (s) => this.greet(s, listen))) break;
     if (device.bike?.speaks.serial) await buttons('serial', SERVICE.serial, (s) => listen(s, CHANNEL.serial));
@@ -153,6 +154,26 @@ export class Devices {
   async greet(service, listen) {
     for (const id of [CHANNEL.zwiftButtons, CHANNEL.zwiftAnswers]) await listen(service, id);
     await (await service.getCharacteristic(CHANNEL.zwiftSend)).writeValueWithoutResponse(new TextEncoder().encode('RideOn'));
+  }
+
+  /** Elite plates under the front wheel. The Rizer says its angle at once; the Sterzo Smart asks a question first. */
+  async unlock(device, service, listen) {
+    await listen(service, CHANNEL.eliteAngle);
+    if (/^rizer/i.test(device.name)) return;
+    const send = await service.getCharacteristic(CHANNEL.eliteSend), answers = await listen(service, CHANNEL.eliteAnswers);
+    const write = async (...list) => { const bytes = Uint8Array.from(list); this.on.frame({ device, channel: short(CHANNEL.eliteSend), bytes, out: true }); await send.writeValueWithResponse(bytes); };
+    let hear, timer;
+    const asked = new Promise((resolve, reject) => {
+      hear = ({ target: { value } }) => { if (value.byteLength >= 4 && value.getUint16(0) === 0x0310) resolve(value.getUint16(2)); };
+      answers.addEventListener('characteristicvaluechanged', hear);
+      timer = setTimeout(() => reject(new Error('it did not answer.')), 5000);
+    });
+    try {
+      const [question, { answerTo }] = await Promise.all([asked, import('./sterzo-codes.js'), write(3, 0x10)]);
+      await write(3, 0x11, ...answerTo(question));
+    } finally { clearTimeout(timer); answers.removeEventListener('characteristicvaluechanged', hear); }
+    await pause(1000); // as the projects that made it work
+    await write(2, 2);
   }
 
   /** Listens to every other channel too, only to record it. Writes nothing. */

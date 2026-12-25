@@ -6,6 +6,12 @@
 
 Tested on December 25, 2026 with simulated devices only: pauses, missing values, reload, long stop. A file downloaded from the demo in a browser was read without errors by the Garmin FIT SDK. No real ride has been recorded with it, and no file has been uploaded to Strava yet.
 
+The Elite Sterzo Smart and the Elite Rizer now steer, through `steer` in `ride.read()`. The Sterzo needs an answer from a table of 128 KB: `sterzo-codes.js` is loaded only when one connects. Keep it next to `pedalconnect.js` if you use the single file. Tested with simulated plates only.
+
+The compatibility page now names the common smart trainers, says which ones need a firmware update for Bluetooth FTMS, and lists the steering accessories. The sources are in `devices/smart-trainers.md`. None of these devices has been tried with PedalConnect.
+
+The Pain Cave no longer opens a saved recording. It still saves one as a file.
+
 ## 0.1.0 — December 25, 2026
 
 First public release on [npm](https://www.npmjs.com/package/pedalconnect/v/0.1.0). The package includes the JavaScript modules and a standalone browser script. The README shows how to install the package, connect a device and display power.

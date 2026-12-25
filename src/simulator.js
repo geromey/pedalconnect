@@ -128,7 +128,16 @@ export function createSimulator({ choose = (devices) => devices[0] } = {}) {
   const square = new SimDevice('SQUARE (simulated)', { [service.elite]: { [ids.eliteButtons]: null } });
   const [t7left, t7right] = ['L', 'R'].map((side) => new SimDevice(`T7H-${side} (simulated)`, { [service.serial]: { [ids.serial]: null } }));
 
-  const devices = { trainer, bike, pedals, cadence, strap, controllers, ride: frame, muov, 'kickr-pro': pro, sb20, sb200, tacx, square, 't7-left': t7left, 't7-right': t7right };
+  // The plates under the front wheel. The Sterzo stays silent until it gets the right answer to its question, always the same one here.
+  let unlocked = false;
+  const sterzo = new SimDevice('STERZO (simulated)', { [service.elite]: { [ids.eliteAngle]: null, [ids.eliteAnswers]: null, [ids.eliteSend]: (bytes) => {
+    const [a, b, c, d] = bytes, say = (...answer) => setTimeout(() => sterzo.channels[ids.eliteAnswers].say(answer), 20);
+    if (a === 3 && b === 0x10) { unlocked = false; say(3, 0x10, 0, 1); }
+    if (a === 3 && b === 0x11) { unlocked = c === 0x96 && d === 0x9f; say(3, 0x11, 0xff, 0xff); }
+  } } });
+  const rizer = new SimDevice('RIZER (simulated)', { [service.elite]: { [ids.eliteAngle]: null } });
+
+  const devices = { trainer, bike, pedals, cadence, strap, controllers, ride: frame, muov, 'kickr-pro': pro, sb20, sb200, tacx, square, 't7-left': t7left, 't7-right': t7right, sterzo, rizer };
   const held = {}, mask = (names) => [...names].reduce((sum, bit) => sum + 2 ** bit, 0);
   const varint = (n) => { const out = []; do { out.push((n % 128) | (n > 127 ? 128 : 0)); n = Math.floor(n / 128); } while (n); return out; };
   const sayRide = () => { for (const d of [frame, muov]) if (d.greeted) d.channels[ids.zwiftButtons].say([0x23, 8, ...varint(2 ** 32 - 1 - mask([...(held.ride ?? [])].map((name) => ZWIFT_BITS[name]))), ...['L', 'R'].flatMap((side, i) => { const value = zigzag(pads.play[side]); return [0x1a, 3 + value.length, 8, i, 0x10, ...value]; })]); };
@@ -156,6 +165,12 @@ export function createSimulator({ choose = (devices) => devices[0] } = {}) {
       (held[kind] ??= new Set())[on ? 'add' : 'delete'](name); SAYS[kind](name, on, held[kind]);
     },
     paddle(side, value) { pads.play[side] = value; sayPad(side); sayRide(); }, // -100 to 100
+    /** Turns the front wheel on its plate, in degrees, to the right if positive */
+    turn(degrees) {
+      const bytes = new Uint8Array(new Float32Array([degrees]).buffer); // little-endian on every machine that runs a browser
+      if (unlocked) sterzo.channels[ids.eliteAngle].say(bytes);
+      rizer.channels[ids.eliteAngle].say(bytes);
+    },
     /** Stops the timers of every device */
     stop() { for (const device of Object.values(devices)) device.gatt.disconnect(); },
     bluetooth: {
