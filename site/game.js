@@ -41,7 +41,7 @@ const simulated = () => sim && ride.devices.some((d) => Object.values(sim.device
 const push = () => { if (!sim) return; Object.assign(sim.rider, { watts: +$('simWatts').value, cadence: +$('simCadence').value }); $('simWattsShown').textContent = `${$('simWatts').value} W`; $('simCadenceShown').textContent = `${$('simCadence').value} rpm`; };
 $('simWatts').oninput = $('simCadence').oninput = push;
 const tap = (id) => { sim?.press(id, true); setTimeout(() => sim?.press(id, false), 80); }; // through the simulated controller, as a real press
-$('hop').onclick = () => tap('play.R.A'); $('bell').onclick = () => tap('play.R.B');
+$('hop').onclick = () => tap('play.R.A'); $('bell').onclick = () => tap('play.R.Z');
 $('unplug').onclick = () => { sim.devices.trainer.drop(); setTimeout(() => sim.devices.trainer.wake(), 2000); };
 addEventListener('keydown', (e) => {
   if (e.repeat || e.target.closest('input, select, button, dialog, a')) return;

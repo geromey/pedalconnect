@@ -95,14 +95,53 @@ test('the game names its actions; every device gets them', async () => {
 
 test('long presses, and the player’s own choices', async () => {
   const actions = { a: 'A', b: 'B', c: 'C', d: 'D', e: 'E' }, { sim, ride, log } = await setup(['bike'], { actions });
-  assert.deepEqual(ride.buttons.does('kickr.1'), ['a', 'e'], 'the fifth action goes on a long press');
-  sim.press('kickr.1', true); await pass(100); assert.deepEqual(log, []); sim.press('kickr.1', false);
-  sim.press('kickr.1', true); await pass(700); sim.press('kickr.1', false);
-  assert.deepEqual(log, [['action', 'a'], ['action', 'e']]);
-  ride.bind('kickr.1', 'c'); log.length = 0; sim.press('kickr.1', true); assert.deepEqual(log, [['action', 'c']]); sim.press('kickr.1', false);
-  assert.deepEqual(createRide({ actions, storage: ride.storage }).buttons.does('kickr.1'), ['c', 'none'], 'kept');
-  ride.bind('kickr.1'); assert.deepEqual(ride.buttons.does('kickr.1'), ['a', 'e']);
-  sim.press('kickr.1', true); log.length = 0; sim.devices.bike.drop(); assert.deepEqual(log.filter(([t]) => t === 'action'), [], 'a dropout does not act');
+  assert.deepEqual(ride.buttons.does('kickr.1'), ['a', 'none'], 'the main action is never delayed if another can be');
+  assert.deepEqual(ride.buttons.does('kickr.7'), ['d', 'e'], 'the fifth action goes on the long press of the last one');
+  sim.press('kickr.7', true); await pass(100); assert.deepEqual(log, []); sim.press('kickr.7', false);
+  sim.press('kickr.7', true); await pass(700); sim.press('kickr.7', false);
+  assert.deepEqual(log, [['action', 'd'], ['action', 'e']]);
+  ride.bind('kickr.7', 'c'); log.length = 0; sim.press('kickr.7', true); assert.deepEqual(log, [['action', 'c']]); sim.press('kickr.7', false);
+  assert.deepEqual(createRide({ actions, storage: ride.storage }).buttons.does('kickr.7'), ['c', 'none'], 'kept');
+  ride.bind('kickr.7'); assert.deepEqual(ride.buttons.does('kickr.7'), ['d', 'e']);
+  sim.press('kickr.7', true); log.length = 0; sim.devices.bike.drop(); assert.deepEqual(log.filter(([t]) => t === 'action'), [], 'a dropout does not act');
+});
+
+test('common actions have the places they have in WattHattan', () => {
+  const look = (name) => ({ name, hold: true }), { buttons } = createRide({ storage: null, actions: { hop: 'Hop', view: 'View', bell: 'Bell', map: 'Map', lookUp: look('Up'), lookDown: look('Down') } });
+  const EXPECTED = {
+    kickr: { 0: ['brake', 'none'], 6: ['brake', 'none'], 1: ['hop', 'map'], 2: ['bell', 'view'], 5: ['left', 'none'], 8: ['lookUp', 'none'], 7: ['lookDown', 'none'], 11: ['right', 'none'] },
+    play: { 'L.up': ['gearUp', 'lookUp'], 'L.down': ['gearDown', 'lookDown'], 'L.left': ['left', 'none'], 'L.right': ['right', 'none'], 'L.side': ['bell', 'none'], 'R.Y': ['view', 'none'], 'R.Z': ['bell', 'none'], 'R.A': ['hop', 'none'], 'R.B': ['map', 'none'], 'R.side': ['hop', 'none'] },
+  };
+  for (const [key, all] of Object.entries(EXPECTED)) for (const [button, does] of Object.entries(all)) assert.deepEqual(buttons.does(`${key}.${button}`), does, `${key}.${button}`);
+});
+
+test('every action gets a button where there are enough, and the others are named', async () => {
+  const names = ['fire', 'jump', 'pause', 'map', 'x1', 'x2', 'x3', 'x4'], actions = Object.fromEntries(names.map((n) => [n, n]));
+  const { buttons } = createRide({ actions, storage: null });
+  for (const layout of LAYOUTS) {
+    const missing = names.filter((n) => !buttons.placesOf(n, [layout]).length);
+    assert.deepEqual(missing, { kickr: [], stages: names, tacx: names }[layout.key] ?? [], layout.key);
+    for (const id of Object.keys(layout.places ?? {})) assert(layout.free.includes(layout.places[id]), `${layout.key} ${id}`);
+  }
+  const { ride } = await setup(['tacx'], { actions: { jump: 'Jump' } }); assert.deepEqual(ride.unplaced, ['jump']);
+  ride.bind('tacx.left', 'jump'); assert.deepEqual(ride.unplaced, []);
+  assert.deepEqual(createRide({ actions, storage: null }).unplaced, [], 'nothing connected');
+});
+
+test('buttons that belong to the bike are reserved', async () => {
+  const { sim, ride, log } = await setup(['bike'], { actions: { jump: 'Jump' } });
+  for (const bit of [3, 4, 9, 10]) { ride.bind(`kickr.${bit}`, 'jump'); sim.press(`kickr.${bit}`, true); sim.press(`kickr.${bit}`, false); }
+  assert.deepEqual(log, []);
+});
+
+test('while a menu is open, buttons and paddles do not play', async () => {
+  const { sim, ride, log } = await setup(['controllers', 'bike'], { actions: { jump: 'Jump', bell: 'Bell' } }); let open = true;
+  const stop = ride.pauseWhile(() => open);
+  sim.press('play.R.A', true); sim.paddle('R', 100); sim.press('kickr.0', true); await pass(1000);
+  assert.deepEqual([ride.read().steer, ride.read().brake, log.length], [0, 0, 0]);
+  open = false; assert.equal(ride.read().steer, 1); assert.equal(ride.read().brake, 0, 'a button held since the menu does nothing');
+  sim.press('play.R.A', false); assert.deepEqual(log, []);
+  sim.press('play.R.A', true); assert.deepEqual(log, [['action', 'jump']]); open = true; stop(); assert.equal(ride.paused, false);
 });
 
 test('virtual gears change the resistance, but not on a bike that has its own', async () => {

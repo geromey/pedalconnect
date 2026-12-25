@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<link rel="icon" href="../icon.svg">
+<title>A PedalConnect settings page</title>
+<style>
+  body { font: 17px/1.5 system-ui, sans-serif; max-width: 46rem; margin: 2rem auto; padding: 0 1rem; color: #16202b; }
+  button { font: inherit; padding: .4em .8em; } [hidden] { display: none; }
+  #log { min-height: 9rem; padding: 1rem; background: #eef2f5; white-space: pre-line; }
+  #pads { position: sticky; bottom: 0; max-height: 34vh; overflow: auto; margin-top: 2rem; padding: .75rem 0; background: #fff; border-top: 2px solid; }
+  #pads button { margin: .15rem; touch-action: none; user-select: none; }
+</style>
+<h1>Settings page</h1>
+<p>The game gives the names of its actions. The library finds a button for each one, and the player can change it.</p>
+<p><button id="open">Settings</button> <label>Try without a device: <select id="fake">
+  <option value="">Choose…</option><option value="controllers">Zwift Play</option><option value="bike">Kickr Bike Shift</option><option value="tacx">Tacx Neo Bike</option>
+  <option value="ride">Zwift Ride</option><option value="square">Elite Square</option><option value="kickr-pro">Kickr Bike Pro</option><option value="sb20">Stages SB20</option>
+</select></label></p>
+<div id="game"><h2>What the game hears</h2><div id="log" role="log"></div></div>
+<div id="settings" hidden></div>
+<div id="pads" hidden></div>
+<script type="module">
+  import { createRide } from '../src/index.js';
+  import { createPanel } from '../src/panel.js';
+  import { everyButton, layoutsOf } from '../src/buttons.js';
+  import { createSimulator } from '../src/simulator.js';
+  const $ = (id) => document.getElementById(id);
+
+  // All a game has to write. The most important action comes first.
+  const ride = createRide({
+    actions: { jump: 'Jump', view: 'Change view', bell: 'Bell', map: 'Map', lookUp: { name: 'Look up', hold: true }, lookDown: { name: 'Look down', hold: true } },
+    storageKey: 'settings-example',
+  });
+  createPanel(ride, $('settings')); // while it is visible, the buttons do not play
+  $('open').onclick = () => {
+    const open = $('settings').hidden;
+    $('settings').hidden = !open; $('game').hidden = open; $('open').textContent = open ? 'Back to the game' : 'Settings';
+  };
+  const say = (text) => { $('log').textContent = [text, ...$('log').textContent.split('\n')].slice(0, 6).join('\n'); };
+  ride.on('action', (name) => say(name));
+  ride.on('hold', (name, on) => say(`${name}: ${on ? 'on' : 'off'}`));
+
+  // The simulated devices, and their buttons on the screen
+  let sim, chosen;
+  $('fake').onchange = async () => {
+    if (!$('fake').value) return;
+    sim ??= createSimulator({ choose: () => sim.devices[chosen] });
+    await ride.close(); chosen = $('fake').value;
+    await ride.add({ bluetooth: sim.bluetooth });
+    $('pads').replaceChildren('Hold these as you would the real ones: ', ...layoutsOf(ride.devices).flatMap(everyButton).map(({ id, name }) => {
+      const pad = Object.assign(document.createElement('button'), { textContent: name }), press = (on) => () => sim.press(id, on);
+      pad.onpointerdown = press(true); pad.onpointerup = pad.onpointerleave = pad.onpointercancel = press(false);
+      pad.onkeydown = (e) => { if (!e.repeat && (e.key === ' ' || e.key === 'Enter')) sim.press(id, true); }; pad.onkeyup = pad.onblur = press(false);
+      return pad;
+    }));
+    $('pads').hidden = false;
+  };
+</script>
+</html>

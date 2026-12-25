@@ -1,6 +1,6 @@
 // PedalConnect: connects smart trainers, power meters, cadence sensors, heart rate straps and controllers to a web game. Start with createRide().
 import { Devices } from './devices.js';
-import { Buttons, LAYOUTS } from './buttons.js';
+import { Buttons, LAYOUTS, layoutsOf } from './buttons.js';
 import { BIKES, PROOF, findBike } from './bikes.js';
 import { RATIOS, gearRatio, virtualSlope } from './gears.js';
 import { AIR, Motion } from './motion.js';
@@ -22,9 +22,10 @@ export class Ride {
     Object.assign(this, { mass, minSlope, maxSlope, slopeRate, bluetooth, storage, storageKey });
     this.listeners = new Map();
     this.settings = { ...SETTINGS, ...this.load() };
+    this.pauses = new Set(); // functions that say whether the player is in a menu
     this.wanted = 0; this.speed = null; this.gearIndex = 11;
     this.buttons = new Buttons({
-      actions, controls, choices: () => this.settings.buttons,
+      actions, controls, choices: () => this.settings.buttons, paused: () => this.paused,
       hold: (name, on) => this.emit('hold', name, on),
       tap: (name) => { if (name === 'gearUp') this.shift(1); else if (name === 'gearDown') this.shift(-1); else this.emit('action', name); },
     });
@@ -75,19 +76,25 @@ export class Ride {
     const now = performance.now(), { source } = this;
     const fresh = this.devices.map((d) => d.reader).filter((r) => r.pedalling(now));
     const pull = (pick) => Math.max(0, ...this.devices.map((d) => travel(pick(d.reader.paddles))));
-    const { buttons } = this, amount = (key) => this.devices.reduce((sum, d) => sum + d.reader[key], 0);
+    const { buttons, paused } = this, amount = (key) => this.devices.reduce((sum, d) => sum + d.reader[key], 0);
     return {
       pedals: this.devices.some((d) => d.kinds.has('trainer') || d.kinds.has('power') || d.reader.cadence !== undefined),
       watts: Math.max(0, source?.reader.watts ?? 0),
       cadence: source?.reader.cadence ?? fresh.find((r) => r.cadence !== undefined)?.cadence ?? null,
       heartRate: this.devices.find((d) => d.reader.pulse(now))?.reader.heartRate ?? null,
-      steer: clamp(pull((p) => p.R) - pull((p) => -p.L) + amount('steer') + buttons.level('right', 0.4, 0.5) - buttons.level('left', 0.4, 0.5), -1, 1),
-      brake: Math.min(1, Math.max(pull((p) => p.L), pull((p) => -p.R), amount('brake'), buttons.level('brake', 0.2, 0.6))),
+      steer: paused ? 0 : clamp(pull((p) => p.R) - pull((p) => -p.L) + amount('steer') + buttons.level('right', 0.4, 0.5) - buttons.level('left', 0.4, 0.5), -1, 1),
+      brake: paused ? 0 : Math.min(1, Math.max(pull((p) => p.L), pull((p) => -p.R), amount('brake'), buttons.level('brake', 0.2, 0.6))),
       gear: this.gear,
     };
   }
   /** True while a held action is on. */
-  holding(action) { return this.buttons.doing(action); }
+  holding(action) { return !this.paused && this.buttons.doing(action); }
+  /** True while a menu is open that sets the buttons: they do not play. */
+  get paused() { return [...this.pauses].some((says) => says()); }
+  /** The buttons do not play for as long as `says()` is true, for your own menu. Returns a function that ends it. */
+  pauseWhile(says) { this.pauses.add(says); return () => this.pauses.delete(says); }
+  /** The game's actions that no button of the connected devices does. Empty if none has buttons. */
+  get unplaced() { const layouts = layoutsOf(this.devices); return layouts.length ? this.buttons.own.filter((action) => !this.buttons.placesOf(action, layouts).length) : []; }
 
   // --- Resistance ---
   get controllable() { return this.devices.some((d) => d.controllable); }

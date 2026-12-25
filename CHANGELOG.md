@@ -2,6 +2,14 @@
 
 ## Not on npm yet
 
+The menu of `createPanel()` now starts with the game's actions. The player adds a button by pressing it on the device; holding it sets a long press. Below, every button of the device is listed, including the reserved ones: brakes, paddles, and the levers that shift a bike's own gears. `examples/settings.html` shows it with simulated devices.
+
+The default buttons change. Common actions (`jump`, `bell`, `view`, `map`, `lookUp`, `lookDown`) have the same place in every game, taken from WattHattan for the Kickr Bike Shift and Zwift Play, and chosen by analogy for the others. Long presses go to the least important actions first, so that a jump is not delayed. `ride.unplaced` names the actions left without a button. Choices the player already made are kept, except on reserved buttons.
+
+While the menu is visible, buttons, steering and braking no longer reach the game. A page where it is always visible must pass `{ pause: false }`.
+
+Tested in December 2026 with simulated devices only: automated tests, and the settings page in a browser at desktop and mobile widths. Not tried on a real controller yet.
+
 `pedalconnect/fit` records a ride and writes a FIT file for Strava, with power, cadence, heart rate, speed, distance, and the altitude and position if the game knows them. The ready-made menu offers the download when it is given a recorder. The demo records real rides, not the simulator. The encoder comes from WattHattan. It now leaves out what was never measured, where it used to write a position of 0°, 0°.
 
 Tested on December 25, 2026 with simulated devices only: pauses, missing values, reload, long stop. A file downloaded from the demo in a browser was read without errors by the Garmin FIT SDK. No real ride has been recorded with it, and no file has been uploaded to Strava yet.

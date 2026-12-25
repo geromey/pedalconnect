@@ -22,7 +22,7 @@ import { createPanel } from 'pedalconnect/panel';
 
 const ride = createRide();
 const power = document.getElementById('power');
-createPanel(ride, document.getElementById('devices'));
+createPanel(ride, document.getElementById('devices'), { pause: false }); // this menu is always visible
 
 function frame() {
   const { watts } = ride.read();
@@ -45,7 +45,25 @@ const ride = createRide({ actions: { hop: 'Hop', bell: 'Bell' } });
 ride.on('action', (name) => play(name)); // 'hop' or 'bell'
 ```
 
-See the [minimal game](https://github.com/geromey/pedalconnect/blob/main/examples/minimal.html) for a working example with a simulated trainer and a custom action.
+The [settings page](https://github.com/geromey/pedalconnect/blob/main/examples/settings.html) shows the result with simulated controllers. See the [minimal game](https://github.com/geromey/pedalconnect/blob/main/examples/minimal.html) for a working example with a simulated trainer and a custom action.
+
+### Buttons and the settings menu
+
+> Changed after version 0.1.0: in this repository, not yet in the npm package.
+
+Name your actions, the most important one first. On each device, the buttons are shared in this order:
+
+1. The buttons you ask for with `buttons`.
+2. Steering, braking and gears, on their usual buttons.
+3. Common actions, which have the same place in every game: `jump` or `hop`, `bell` or `horn`, `view`, `map`, `lookUp`, `lookDown`. On Zwift Play, A jumps, Z rings, Y changes the view and B opens the map.
+4. Your other actions, on the buttons left.
+5. If there are not enough buttons, long presses. A long press delays the normal press of its button until the release, so `jump`, or your first action without it, is the last to get one.
+
+Some buttons are reserved: brake levers, paddles, and the levers that shift a bike’s own gears, as on the Kickr Bike Shift. The menu lists them, but they cannot be changed.
+
+A bike may have too few buttons. A Tacx Neo Bike only gives two, which steer. `ride.unplaced` then names the actions without a button, and the menu shows them. Keep another way to do them.
+
+`createPanel(ride, element)` puts the menu in an element of your page, such as an empty `<div>`. The player adds a button to an action by pressing it on the device, or picks from the list of every button. While the menu is visible, buttons, steering and braking do not reach the game. Pass `{ pause: false }` if your menu is always visible. For your own menu, use `ride.pauseWhile(() => menuIsOpen)`.
 
 ### A file for Strava
 
@@ -97,6 +115,8 @@ The file is marked as virtual cycling. `encodeFit(points)` writes a file from yo
 | `read()` | `{ pedals, watts, cadence, heartRate, steer, brake, gear }`. `cadence` and `heartRate` are `null` if nothing measures them |
 | `source` | Current power meter or trainer, or `null` when no watts are available. A measured 0 W still has a source |
 | `holding(action)` | Whether a held action is on |
+| `unplaced` | The game's actions that no button of the connected devices does |
+| `paused`, `pauseWhile(says)` | Buttons, steering and braking do not reach the game while `says()` is true. Returns a function that ends it |
 | `setSlope(percent, { speed })` | Slope under the rider. `speed`, in m/s, makes virtual gears more accurate |
 | `set({ slopeScale, virtualGears, realGear })` | The player's settings |
 | `bind(button, press, longPress)` | What a button does. `bind(button)` goes back to the default |
@@ -114,7 +134,7 @@ The demo, Smart bikes and Pain Cave show chainring and sprocket positions when a
 |---|---|
 | `Motion`, from `pedalconnect` | Turns watts into speed, for a game without its own physics |
 | `BIKES`, `PROOF`, `findBike(name)`, from `pedalconnect` | The smart bikes, how many buttons each has, and what their reading rests on |
-| `pedalconnect/panel` | A ready-made menu: `createPanel(ride, element, { recorder })`, `recorder` being optional |
+| `pedalconnect/panel` | A ready-made menu: `createPanel(ride, element, { recorder, pause })`, both optional |
 | `pedalconnect/fit` | Records the ride and writes a FIT file: `createFitRecorder(ride)` |
 | `pedalconnect/simulator` | Devices that do not exist: `createSimulator()` |
 | `pedalconnect/capture` | Records what devices send, and reads it back |
@@ -143,6 +163,7 @@ npm start      # http://localhost:8080
 - `/bikes.html`: the smart bikes and their buttons. Press them all, see which answer, and steer.
 - `/compatible.html`: what is tested on a real device, what should work, and what is missing.
 - `/examples/minimal.html`: the smallest game.
+- `/examples/settings.html`: the settings menu, with simulated controllers and bikes.
 
 Recordings received are kept in `local/captures/`, or in the folder named by `CAPTURES`. `npm run captures` lists them. They cannot be read from outside.
 
