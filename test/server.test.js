@@ -42,7 +42,8 @@ test('recordings: sent, replaced, deleted, and nothing else', async (t) => {
   assert.equal((await call('PUT', id, '{"format":"x"}', key))[0], 400); assert.equal((await kept()).model, 'Better');
   assert.equal((await call('POST', '', 'nonsense'))[0], 400); assert.equal((await call('POST', '', CAPTURE, null, 'text/plain'))[0], 415);
   assert.equal((await call('GET', id))[0], 405, 'nobody reads them from outside'); assert.equal((await call('DELETE', '..%2f..%2fetc', undefined, key))[0], 404);
-  assert.equal((await call('POST', '', 'x'.repeat(8.1e6)).catch(() => [413]))[0], 413);
+  // Leave several chunks after the limit so the next request must get past the rejected body.
+  assert.deepEqual(await call('POST', '', 'x'.repeat(8.2e6)), [413, { error: 'This recording is too large.' }]);
   assert.equal((await call('DELETE', id, undefined, 'wrong'))[0], 403); assert.equal((await call('DELETE', id, undefined, key))[0], 200);
   assert.deepEqual(await readdir(folder), []);
   await assert.rejects(createStore(folder, { full: -1 }).add(JSON.stringify(CAPTURE)), /no room/);

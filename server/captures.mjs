@@ -67,7 +67,15 @@ export function createStore(folder, { full = FULL } = {}) {
 
 async function bodyOf(request) {
   const parts = []; let size = 0;
-  for await (const part of request) { size += part.length; if (size > LARGEST) throw refuse(413, 'This recording is too large.'); parts.push(part); }
+  for await (const part of request.iterator({ destroyOnReturn: false })) {
+    size += part.length;
+    if (size > LARGEST) break;
+    parts.push(part);
+  }
+  if (size > LARGEST) {
+    request.resume(); // Discard the rest so the next request can use this connection.
+    throw refuse(413, 'This recording is too large.');
+  }
   return Buffer.concat(parts).toString('utf8');
 }
 const writes = new Map();

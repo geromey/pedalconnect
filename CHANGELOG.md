@@ -2,6 +2,8 @@
 
 ## 0.1.0, not on npm yet
 
+The server now discards the rest of an oversized recording after rejecting it so that later requests on the same connection can finish. The regression test requires an HTTP 413 response and checks that deletion still works. Reproduced the connection reset on Node 24.24.0 with an 8.2 MB upload. The fixed server tests passed 32 consecutive runs.
+
 The demo, Smart bikes and Pain Cave show the chainring and sprocket selected on a bike or trainer that reports both positions on the KICKR gear channel. They disappear on disconnect. The display never infers positions from virtual gears or the rider’s settings.
 
 Tested in December 2026 with recorded KICKR Bike Shift messages and simulated devices. Automated tests cover shifts, brake messages, reconnection and virtual gears. Chrome on Linux covered all three pages at desktop and mobile widths. No new ride on real hardware.
