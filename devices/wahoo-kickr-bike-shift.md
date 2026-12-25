@@ -17,9 +17,11 @@ Service `a026ee0d-0a7d-4ab3-97fa-f1500f9feb8b`, characteristic `a026e03c-…`. A
 | 0 | Left brake | 6 | Right brake |
 | 1 | Top left, front | 7 | Top right, rear |
 | 2 | Top left, rear | 8 | Top right, front |
+| 3 | Left lever, shift down | 9 | Right lever, shift down |
+| 4 | Left lever, shift up | 10 | Right lever, shift up |
 | 5 | Inner left | 11 | Inner right |
 
-Bits 3, 4, 9 and 10 were not identified one by one; most likely the shift levers.
+Bits 3, 4, 9 and 10 come from the frames recorded by [KickrShiftKey](https://github.com/MattW2/KickrShiftKey), not from ours. The library lists them for tests only: they already change the bike's own gears.
 
 ## Gear
 

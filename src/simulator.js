@@ -1,5 +1,5 @@
 // Bluetooth devices that do not exist, for tests and for working without a bike. They answer commands, and speak the same bytes as real ones.
-import { SERVICE, CHANNEL, short } from './signals.js';
+import { SERVICE, CHANNEL, ZWIFT_BITS, short } from './signals.js';
 import { roadForce } from './motion.js';
 
 const TICK = 250; // ms, as the real Kickr Bike and Assioma pedals
@@ -56,7 +56,7 @@ export class SimDevice extends EventTarget {
 const ids = Object.fromEntries([...Object.entries(CHANNEL)].map(([name, uuid]) => [name, short(uuid)]));
 const service = Object.fromEntries(Object.entries(SERVICE).map(([name, uuid]) => [name, short(uuid)]));
 
-/** { bluetooth, rider, devices, press(button, on), paddles }. choose(devices) picks one, as the browser's list would: null closes it.
+/** { bluetooth, rider, devices, press(button, on), paddle(side, value) }. choose(devices) picks one, as the browser's list would: null closes it.
  *  rider.holds: 'watts' (they stay, the speed follows) or 'cadence' (it stays, the watts follow the road: what a rider does in one gear). */
 export function createSimulator({ choose = (devices) => devices[0] } = {}) {
   const rider = { holds: 'watts', watts: 0, cadence: 0, heartRate: 120, mass: 85, development: 5.9 }; // development: meters per pedal turn
@@ -92,7 +92,7 @@ export function createSimulator({ choose = (devices) => devices[0] } = {}) {
   };
 
   const trainer = makeTrainer('Simulated trainer');
-  const bike = makeTrainer('KICKR BIKE (simulated)', { [service.wahoo]: { [ids.wahooButtons]: null, [ids.wahooGears]: null } }, (d) => {
+  const bike = makeTrainer('KICKR BIKE SHIFT (simulated)', { [service.wahoo]: { [ids.wahooButtons]: null, [ids.wahooGears]: null } }, (d) => {
     d.channels[ids.wahooGears].started = () => setTimeout(() => d.channels[ids.wahooGears].say([7, 0, 1, 2, 2, 13]), 5); // a recorded gear
   });
 
@@ -113,7 +113,29 @@ export function createSimulator({ choose = (devices) => devices[0] } = {}) {
   /** The recorded, older format speaks for one side at a time; the page adds nothing from the other side, so only one is used at once. */
   const sayPad = (side) => { if (greeted) controllers.channels[ids.zwiftButtons].say([7, 8, side === 'R' ? 0 : 1, ...ORDER[side].flatMap((name, i) => [16 + 8 * i, pads.play.down.has(`${side}.${name}`) ? 0 : 1]), 0x38, 1, 0x40, ...zigzag(pads.play[side]), 0x48, 0]); };
 
-  const devices = { trainer, bike, pedals, strap, controllers };
+  // One of each other smart bike whose buttons can be read, named by its key in BIKES. "Cycplus T7" is two shifters.
+  const zwiftParts = (bike) => ({ [service.zwift]: { [ids.zwiftButtons]: null, [ids.zwiftSend]: (bytes) => { bike().greeted = new TextDecoder().decode(bytes) === 'RideOn'; }, [ids.zwiftAnswers]: null } });
+  const frame = new SimDevice('Zwift Ride (simulated)', zwiftParts(() => frame)), muov = makeTrainer('MUOV (simulated)', zwiftParts(() => muov));
+  const pro = makeTrainer('KICKR BIKE PRO (simulated)', { [service.wahoo]: { [ids.wahooButtons]: null } }), sb20 = makeTrainer('Stages Bike (simulated)', { [service.stages]: { [ids.stagesButtons]: null } });
+  const sb200 = makeTrainer('SB200 (simulated)', { [service.open]: { [ids.openButtons]: null } }), tacx = makeTrainer('Tacx Neo Bike (simulated)', { [service.tacx]: { [ids.tacxButtons]: null } });
+  const square = new SimDevice('SQUARE (simulated)', { [service.elite]: { [ids.eliteButtons]: null } });
+  const [t7left, t7right] = ['L', 'R'].map((side) => new SimDevice(`T7H-${side} (simulated)`, { [service.serial]: { [ids.serial]: null } }));
+
+  const devices = { trainer, bike, pedals, strap, controllers, ride: frame, muov, 'kickr-pro': pro, sb20, sb200, tacx, square, 't7-left': t7left, 't7-right': t7right };
+  const held = {}, mask = (names) => [...names].reduce((sum, bit) => sum + 2 ** bit, 0);
+  const varint = (n) => { const out = []; do { out.push((n % 128) | (n > 127 ? 128 : 0)); n = Math.floor(n / 128); } while (n); return out; };
+  const sayRide = () => { for (const d of [frame, muov]) if (d.greeted) d.channels[ids.zwiftButtons].say([0x23, 8, ...varint(2 ** 32 - 1 - mask([...(held.ride ?? [])].map((name) => ZWIFT_BITS[name]))), ...['L', 'R'].flatMap((side, i) => { const value = zigzag(pads.play[side]); return [0x1a, 3 + value.length, 8, i, 0x10, ...value]; })]); };
+  /** What each bike sends when a button changes: see devices/smart-bikes.md */
+  const SAYS = {
+    kickr: (bit, on) => bike.channels[ids.wahooButtons].say([low(1 << bit), high(1 << bit), on ? 0x81 : 1]),
+    kickrpro: (bit, on) => pro.channels[ids.wahooButtons].say([low(1 << bit), high(1 << bit), on ? 0x81 : 1]),
+    stages: (bit, on, all) => { const now = mask(all), gone = 1 << bit; sb20.channels[ids.stagesButtons].say([(now ? 1 : 0) | (on ? 0 : 8), 0, ...(now ? [low(now), high(now)] : []), ...(on ? [] : [low(gone), high(gone)])]); },
+    square: (bit, on, all) => { const now = mask(all); square.channels[ids.eliteButtons].say([0, 0, 0, now / 2 ** 24, (now / 2 ** 16) & 255, (now / 256) & 255, now & 255, 0, 0, 0, 0]); },
+    tacx: (name, on) => tacx.channels[ids.tacxButtons].say([name === 'left' ? 1 : 2, on ? 0x80 : 0]),
+    open: (button, on) => sb200.channels[ids.openButtons].say([1, button, on ? 1 : 0]),
+    t7: (name, on, all) => { const [side] = name, now = mask([...all].filter((n) => n[0] === side).map((n) => n.slice(2))) + (side === 'R' ? 128 : 0); (side === 'L' ? t7left : t7right).channels[ids.serial].say([0xaa, 0, now, (0xaa + now) & 255]); },
+    ride: sayRide,
+  };
   const matches = (device, { filters, acceptAllDevices }) => acceptAllDevices || filters.some((f) => (f.services ?? []).every((s) => device.offers(s)) && (!f.namePrefix || device.name.startsWith(f.namePrefix)));
   return {
     rider, devices, commands,
@@ -122,10 +144,11 @@ export function createSimulator({ choose = (devices) => devices[0] } = {}) {
     refuse(command) { refuses = command; },
     press(id, on) {
       const [kind, ...rest] = id.split('.'), name = rest.join('.');
-      if (kind === 'kickr') bike.channels[ids.wahooButtons].say([low(1 << name), high(1 << name), on ? 0x81 : 1]);
-      else { pads.play.down[on ? 'add' : 'delete'](name); sayPad(name[0]); }
+      if (kind === 'paddle') { this.paddle(rest[0], on ? 100 * rest[1] : 0); return; }
+      if (kind === 'play') { pads.play.down[on ? 'add' : 'delete'](name); sayPad(name[0]); return; }
+      (held[kind] ??= new Set())[on ? 'add' : 'delete'](name); SAYS[kind](name, on, held[kind]);
     },
-    paddle(side, value) { pads.play[side] = value; sayPad(side); }, // -100 to 100
+    paddle(side, value) { pads.play[side] = value; sayPad(side); sayRide(); }, // -100 to 100
     /** Stops the timers of every device */
     stop() { for (const device of Object.values(devices)) device.gatt.disconnect(); },
     bluetooth: {

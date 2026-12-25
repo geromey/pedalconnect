@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart bikes: test your buttons and steering with PedalConnect</title>
+<meta name="description" content="Connect a smart bike, see every button answer, and steer. With the list of smart bikes and what is known of each.">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="bikes.css">
+</head>
+<body>
+<header class="wrap site">
+  <a class="brand" href="./"><svg viewBox="0 0 26 32" aria-hidden="true"><path d="M2 30V13a11 11 0 0 1 22 0v17z" fill="#fff"/><path d="M2 14v-1a11 11 0 0 1 22 0v1z" fill="#ffd100"/><path d="M2 30V13a11 11 0 0 1 22 0v17zM2 14h22" fill="none" stroke="#16202b" stroke-width="2.6"/><path d="M7 25l4-5 3 2.5 5-5" fill="none" stroke="#16202b" stroke-width="2.6"/></svg>PedalConnect</a>
+  <nav aria-label="Main"><a href="./#code">For developers</a><a href="compatible.html">Compatibility</a><a href="bikes.html" aria-current="page">Smart bikes</a><a href="cave.html">Test your hardware</a><a data-repo="" hidden>GitHub</a></nav>
+</header>
+<main class="wrap bikes">
+  <h1>Press every button of your smart bike</h1>
+  <p class="lead">Connect it, press everything, and see what answers. Steering and braking move the rider on the road.</p>
+  <div class="row"><button class="button main" id="real">Connect my bike</button><button class="button" id="other">It is not in the browser’s list</button></div>
+  <div class="row try"><label>No bike here? <select id="which" aria-label="Bike to simulate"></select></label><button class="button" id="fake">Simulate it</button></div>
+  <p id="message" role="status"></p>
+  <ul class="connected" id="devices"></ul>
+  <section id="test" hidden aria-labelledby="testTitle">
+    <div class="head"><h2 id="testTitle">Your buttons</h2><p id="count" role="status"></p><button class="button" id="again">Start again</button></div>
+    <p id="how"></p>
+    <div class="bar">
+      <div id="left"></div>
+      <figure><canvas id="road" role="img" aria-label="A road seen from above. The rider moves left and right with the steering."></canvas><figcaption><span id="steer"></span><span id="brake"></span></figcaption></figure>
+      <div id="right"></div>
+    </div>
+    <div id="rest"></div>
+    <p>Does a button stay silent, or answer under another name? <a href="cave.html">Record it in the Pain Cave</a>: that recording is what lets us fix it.</p>
+  </section>
+  <details id="raw" hidden><summary>What the bike sends, byte by byte</summary><p>The latest messages, without power, cadence and heart rate. Nothing leaves this page.</p><pre id="frames" tabindex="0"></pre></details>
+  <section class="all"><h2>Smart bikes and their buttons</h2>
+    <p>Nobody has ridden these bikes with PedalConnect yet. The last column says what the reading of the buttons rests on.</p>
+    <div class="scroll"><table><thead><tr><th>Bike</th><th class="n">Buttons</th><th class="n">Read here</th><th>Steers with</th><th>Based on</th></tr></thead><tbody id="list"></tbody></table></div>
+    <p>Brake levers count as buttons. “?” means that we do not know.</p>
+  </section>
+</main>
+<footer><div class="wrap">PedalConnect is open source, under the MIT license. It is not affiliated with the brands named here.</div></footer>
+<script type="module" src="bikes.js"></script>
+</body>
+</html>

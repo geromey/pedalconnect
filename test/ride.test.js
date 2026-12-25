@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRide } from '../src/index.js';
 import { createSimulator } from '../src/simulator.js';
+import { layoutsOf, everyButton } from '../src/buttons.js';
 
 const memory = (start) => { const kept = new Map(start ? [['pedalconnect', JSON.stringify(start)]] : []); return { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) }; };
 /** A ride with some simulated devices already connected */
@@ -123,4 +124,39 @@ test('a device that sends nothing known is refused, unless exploring', async () 
   ride.on('frame', (f) => frames.push(f)); const device = await during(ride.add({ bluetooth, explore: true }));
   assert.deepEqual(device.services, { '180f': { '2a19': ['write', 'notify'].filter((p) => p !== 'write') } });
   assert.deepEqual([frames[0].channel, ...frames[0].bytes], ['2a19', 99]); sim.stop();
+});
+
+test('every smart bike that can be read: recognised, each button heard, steering both ways', async () => {
+  const STEER = { bike: ['kickr.5', 'kickr.11'], 'kickr-pro': ['kickrpro.5', 'kickrpro.11'], sb20: ['stages.2', 'stages.5'], sb200: ['open.24', 'open.25'], tacx: ['tacx.left', 'tacx.right'], square: ['square.13', 'square.29'], ride: ['paddle.L.-1', 'paddle.R.1'], muov: ['ride.L.left', 'ride.L.right'] };
+  for (const [name, [left, right]] of Object.entries(STEER)) {
+    const { sim, ride } = await setup([name]), [device] = ride.devices, [layout] = layoutsOf(ride.devices), heard = new Set();
+    assert.equal(device.bike.key, name === 'bike' ? 'kickr-shift' : name); assert.deepEqual(device.notes, []);
+    ride.on('button', (id, down) => { if (down) heard.add(id); });
+    const buttons = everyButton(layout).filter(({ id }) => !id.startsWith('paddle.'));
+    for (const { id } of buttons) { sim.press(id, true); sim.press(id, false); }
+    assert.deepEqual([...heard].sort(), buttons.map((b) => b.id).sort(), name);
+    for (const [id, way] of [[left, -1], [right, 1]]) { sim.press(id, true); await pass(1000); assert.equal(ride.read().steer, way, `${name} ${id}`); sim.press(id, false); assert.equal(ride.read().steer, 0); }
+    await during(ride.close());
+  }
+});
+
+test('a Cycplus T7 is two devices', async () => {
+  const { sim, ride } = await setup(['t7-left', 't7-right']);
+  sim.press('t7.L.3', true); await pass(1000); assert.equal(ride.read().steer, -1); sim.press('t7.R.3', true); await pass(1000); assert.equal(ride.read().steer, 0); sim.press('t7.L.3', false); assert.equal(ride.read().steer, 1);
+});
+
+test('the rider can say which bike it is, and a plain trainer is never greeted as a controller', async () => {
+  const { SimDevice } = await import('../src/simulator.js'), { short, SERVICE, CHANNEL } = await import('../src/signals.js'), written = [];
+  const unknown = new SimDevice('Some bike', { [short(SERVICE.power)]: { [short(CHANNEL.power)]: null }, fc82: { [CHANNEL.zwiftButtons]: null, [CHANNEL.zwiftSend]: (bytes) => written.push(bytes), [CHANNEL.zwiftAnswers]: null } });
+  const { ride } = await setup([]), device = await during(ride.add({ bluetooth: { requestDevice: async () => unknown } }));
+  assert.deepEqual([device.bike, device.layouts, written.length], [null, [], 0]);
+  await during(ride.choose(device, 'muov')); assert.deepEqual([device.bike.key, device.layouts, written.length, device.connected], ['muov', ['ride'], 1, true]);
+  await during(ride.choose(device, null)); assert.deepEqual([device.bike, device.layouts], [null, []]);
+});
+
+test('a bike that says each press twice is only heard once', async () => {
+  const { Reader } = await import('../src/reader.js'), { findBike } = await import('../src/bikes.js'), { CHANNEL } = await import('../src/signals.js');
+  const reader = new Reader(findBike('KICKR BIKE PRO')), say = (channel, ...bytes) => reader.read(channel, new DataView(Uint8Array.from(bytes).buffer), 0);
+  say(CHANNEL.zwiftButtons, 0x23, 8, 255, 255, 255, 255, 15); assert.equal(reader.layout, null, 'nothing pressed yet');
+  say(CHANNEL.wahooButtons, 0, 0x80, 0x81); assert.equal(say(CHANNEL.zwiftButtons, 0x23, 8, 0xef, 255, 255, 255, 15), null); assert.deepEqual([...reader.down], ['kickrpro.15']);
 });

@@ -1,5 +1,6 @@
 // The Pain Cave: tests real hardware one step at a time, records it, and sends the recording if the rider agreed.
-import { createRide, LAYOUTS, VERSION } from './src/index.js';
+import { createRide, VERSION } from './src/index.js';
+import { PADDLES, everyButton, layoutsOf } from './src/buttons.js';
 import { createSimulator } from './src/simulator.js';
 import { about, el } from './src/panel.js';
 import { Recorder, writeCapture, readCapture, decodeCapture, anonymous } from './src/capture.js';
@@ -115,15 +116,9 @@ function drawTest(key) {
 const begin = (key) => { const problem = TESTS[key].ready?.(); if (problem) { $('problem').textContent = problem; return; } delete results[key]; run(key); };
 
 // --- The buttons: all on screen, one asked for at a time ---
-const PADDLES = [['L', -1, 'Left paddle, outwards'], ['L', 1, 'Left paddle, inwards'], ['R', 1, 'Right paddle, outwards'], ['R', -1, 'Right paddle, inwards']];
 const board = { list: [], now: null, heard: '' }; // list: { id, name, group, state: 'todo', 'ok', 'bad', got }
 function fillBoard() {
-  const wanted = LAYOUTS.filter((l) => ride.devices.some((d) => d.kinds.has('buttons') && (l.key === 'kickr') === d.kinds.has('trainer')));
-  board.list = wanted.flatMap((l) => {
-    const names = Object.entries(l.names).map(([b, name]) => [`${l.key}.${b}`, name]);
-    const more = l.key === 'kickr' ? [['kickr.0', 'Left brake'], ['kickr.6', 'Right brake']] : PADDLES.map(([side, way, name]) => [`paddle.${side}.${way}`, name]);
-    return [...names, ...more].map(([id, name]) => board.list.find((q) => q.id === id) ?? { id, name, group: `${l.title}, ${/left/i.test(name) ? 'left' : 'right'} side`, state: 'todo', got: null }).sort((a, b) => a.group.localeCompare(b.group)); // down the left column, then the right one
-  });
+  board.list = layoutsOf(ride.devices).flatMap((l) => everyButton(l).map(({ id, name, side }) => board.list.find((q) => q.id === id) ?? { id, name, group: side ? `${l.title}, ${side} side` : l.title, state: 'todo', got: null }).sort((a, b) => a.group.localeCompare(b.group))); // down the left column, then the right one
   board.now = board.list.find((q) => q === board.now && q.state === 'todo') ?? board.list.find((q) => q.state === 'todo') ?? null;
 }
 const nameOf = (id) => board.list.find((q) => q.id === id)?.name ?? `an unknown button (${id})`;
@@ -161,7 +156,7 @@ const STEPS = [
   { key: 'start', name: 'Start', why: () => '', done: () => agreed !== null, draw: drawStart },
   { key: 'devices', name: 'Connect', why: () => (agreed === null ? 'Choose first how to start' : ''), done: () => ride.devices.length, draw: drawDevices },
   test('basics'), test('double'), test('slope'),
-  { key: 'buttons', name: 'Buttons', why: () => (ride.devices.some((d) => d.kinds.has('buttons')) ? '' : 'Needs a device with buttons'), done: () => results.buttons, draw: drawButtons },
+  { key: 'buttons', name: 'Buttons', why: () => (layoutsOf(ride.devices).length ? '' : 'Needs a device with buttons'), done: () => results.buttons, draw: drawButtons },
   { key: 'finish', name: 'Finish', why: () => (recorder ? '' : 'Connect a device first'), done: () => false, draw: drawFinish },
 ];
 const possible = () => STEPS.filter((s) => !s.why()), step = () => STEPS.find((s) => s.key === at);

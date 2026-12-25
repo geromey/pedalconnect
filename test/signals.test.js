@@ -2,7 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { short, readBike, readPower, cadenceBetween, readHeart, readGear, readKickrButtons, readPad, slopeCommand } from '../src/signals.js';
+import { CHANNEL } from '../src/signals.js';
 import { Reader } from '../src/reader.js';
+import { BIKES, PROOF, findBike } from '../src/bikes.js';
 
 const view = (hex) => new DataView(Uint8Array.from(hex.split(' '), (b) => parseInt(b, 16)).buffer);
 
@@ -58,4 +60,37 @@ test('the reader forgives a message cut short, and tells cadence from crank turn
   say(1, 0, 0); say(2, 683, 667); assert.equal(reader.cadence, 0, 'the first turn after a stop is not trusted');
   say(3, 1366, 1334); assert.equal(Math.round(reader.cadence), 90);
   say(3, 1366, 5000); assert.equal(reader.cadence, 0, 'legs at rest');
+});
+
+// The Kickr and Stages frames below were recorded by others on real bikes: see devices/smart-bikes.md
+test('every button of a Kickr Bike Shift', () => {
+  const reader = new Reader(), RECORDED = { '00 01 e6': 8, '80 00 de': 7, '00 08 b6': 11, '02 00 c5': 1, '04 00 aa': 2, '20 00 9c': 5, '00 04 93': 10, '00 02 a3': 9, '10 00 8c': 4, '08 00 84': 3, '40 00 8f': 6, '01 00 84': 0 };
+  for (const [hex, bit] of Object.entries(RECORDED)) {
+    reader.read(CHANNEL.wahooButtons, view(hex), 0); assert.deepEqual([...reader.down], [`kickr.${bit}`], hex);
+    const [a, b, c] = hex.split(' '); reader.read(CHANNEL.wahooButtons, view(`${a} ${b} ${(parseInt(c, 16) & 0x7f).toString(16)}`), 0); assert.equal(reader.down.size, 0);
+  }
+  const pro = new Reader(findBike('KICKR BIKE PRO 1234')); pro.read(CHANNEL.wahooButtons, view('00 10 81'), 0); assert.deepEqual([...pro.down], ['kickrpro.12'], 'made up from a published table');
+});
+
+test('Stages SB20, two buttons at once', () => {
+  const reader = new Reader(), after = (hex) => { reader.read(CHANNEL.stagesButtons, view(hex), 0); return [...reader.down].join(); };
+  // recorded: right third, then both, then left alone, then nothing
+  assert.deepEqual(['01 00 20 00', '01 00 24 00', '03 00 24 00 20 00', '05 00 04 00 20 00', '04 00 04 00'].map(after), ['stages.5', 'stages.2,stages.5', 'stages.2,stages.5', 'stages.2', '']);
+  assert.deepEqual(['01 00 20 00', '07 00 04 00 04 00 20 00', '08 00 04 00'].map(after), ['stages.5', 'stages.2', '']);
+});
+
+test('buttons read from published descriptions, never recorded', () => {
+  const after = (reader, channel, hex) => { reader.read(channel, view(hex), 0); return [...reader.down]; };
+  const square = new Reader(); assert.deepEqual(after(square, CHANNEL.eliteButtons, '12 34 56 20 00 20 00 20 c3 21 e0'), ['square.13', 'square.29']); assert.deepEqual(after(square, CHANNEL.eliteButtons, '12 34 56 80 00 00 00'), ['square.31']);
+  const tacx = new Reader(); assert.deepEqual(after(tacx, CHANNEL.tacxButtons, '03 00 80'), ['tacx.right']); assert.deepEqual(after(tacx, CHANNEL.tacxButtons, '02 00'), []); assert.deepEqual(after(tacx, CHANNEL.tacxButtons, '01 80'), ['tacx.left']);
+  const t7 = new Reader(); assert.deepEqual(after(t7, CHANNEL.serial, 'aa 01 88 33'), ['t7.R.3']); assert.deepEqual(after(t7, CHANNEL.serial, 'aa 01 80 00'), ['t7.R.3'], 'wrong sum'); assert.deepEqual(after(t7, CHANNEL.serial, 'aa 01 80 2b'), []);
+  const open = new Reader(); assert.deepEqual(after(open, CHANNEL.openButtons, '01 18 01 1a 33'), ['open.24', 'open.26']); assert.equal(open.brake, 0.5);
+  after(open, CHANNEL.openButtons, '01 1b 94'); assert.equal(open.steer.toFixed(2), '0.33', '10° to the right'); after(open, CHANNEL.openButtons, '01 1b 00 1a 00'); assert.deepEqual([open.steer, open.brake], [0, 0]);
+  const ride = new Reader(findBike('Zwift Ride')); assert.deepEqual(after(ride, CHANNEL.zwiftButtons, '23 08 fe ff ff ff 0f 12 18 0a 04 08 00 10 00 0a 04 08 01 10 00 0a 04 08 02 10 00 0a 04 08 03 10 00'), ['ride.L.left'], 'recorded by the author of the description');
+});
+
+test('bikes recognised by name', () => {
+  const key = (name) => findBike(name)?.key ?? null;
+  assert.deepEqual(['KICKR BIKE SHIFT 1A2B', 'KICKR BIKE PRO 1A2B', 'KICKR BIKE 1A2B', 'KICKR CORE 1A2B', 'Stages Bike 0000', 'Stages 0000', 'Tacx Neo Bike 1', 'Tacx Neo 2T 1', 'MUOV-1A2B3', 'WATTBIKE 12'].map(key), ['kickr-shift', 'kickr-pro', 'kickr', null, 'sb20', null, 'tacx', null, 'muov', 'wattbike']);
+  for (const bike of BIKES) { assert(Object.hasOwn(PROOF, bike.proof), bike.key); assert.equal(bike.read === 0, bike.proof === 'none', bike.key); }
 });

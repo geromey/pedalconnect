@@ -4,6 +4,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { anonymous, readCapture, writeCapture } from '../src/capture.js';
+import { bikeOf } from '../src/bikes.js';
 
 const LARGEST = 8e6, FULL = 1e9, WRITES = 200, HOUR = 3600e3; // bytes for one, bytes for all, writes per address and per hour
 const refuse = (status, message) => Object.assign(new Error(message), { status });
@@ -17,7 +18,7 @@ export function clean(source) {
   const { format, version, library, date, browser, model, firmware, remarks, simulated, devices, notes, events } = capture;
   return {
     format, version, library: text(library), date: text(date), browser: text(browser), model: text(model), firmware: text(firmware), remarks: text(remarks), ...(simulated === true ? { simulated } : {}),
-    devices: devices.map(({ id, name, kinds, services }) => ({ id, name: anonymous(name), kinds, ...(services ? { services } : {}) })),
+    devices: devices.map(({ id, name, kinds, bike, services }) => ({ id, name: anonymous(name), kinds, ...(bikeOf(bike) ? { bike } : {}), ...(services ? { services } : {}) })),
     notes, events: events.filter((e) => e[2] !== '2a37'), // never a heart rate
   };
 }

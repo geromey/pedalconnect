@@ -1,6 +1,7 @@
 // Records what the devices send, byte for byte, and reads it back: to add a device, to test the decoding, to compare two power sources.
 import { CHANNEL, short } from './signals.js';
 import { Reader } from './reader.js';
+import { bikeOf, findBike } from './bikes.js';
 
 export const FORMAT = 'pedalconnect-capture', FORMAT_VERSION = 1;
 const HEART = short(CHANNEL.heart), CONTROL = short(CHANNEL.control), BIKE = short(CHANNEL.bikeData), POWER = short(CHANNEL.power);
@@ -31,7 +32,7 @@ export class Recorder {
   capture(more = {}) {
     return {
       format: FORMAT, version: FORMAT_VERSION, ...more,
-      devices: [...this.seen.values()].map((d) => ({ id: d.id, name: anonymous(d.name), kinds: [...d.kinds], ...(d.services ? { services: d.services } : {}) })),
+      devices: [...this.seen.values()].map((d) => ({ id: d.id, name: anonymous(d.name), kinds: [...d.kinds], ...(d.bike ? { bike: d.bike.key } : {}), ...(d.services ? { services: d.services } : {}) })),
       notes: this.notes, events: this.events, // [seconds, device, channel, bytes, 'sent' if it went to the device]
     };
   }
@@ -62,7 +63,7 @@ export function readCapture(text) {
 export function decodeCapture({ devices, events }) {
   const out = { devices: {}, slopes: [] }, readers = {};
   const trainers = new Set(events.filter((e) => e[2] === BIKE).map((e) => e[1]));
-  for (const { id, name, kinds } of devices) { out.devices[id] = { name, kinds, samples: [], heart: [], buttons: [] }; readers[id] = new Reader(); }
+  for (const { id, name, kinds, bike } of devices) { out.devices[id] = { name, kinds, samples: [], heart: [], buttons: [] }; readers[id] = new Reader(bikeOf(bike) ?? findBike(name)); }
   for (const [t, id, channel, hex, sent] of events) {
     const reader = readers[id], device = out.devices[id];
     if (!reader) continue;

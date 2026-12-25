@@ -9,11 +9,17 @@ export const short = (id) => {
 const wahoo = (n) => `a026${n}-0a7d-4ab3-97fa-f1500f9feb8b`;
 const zwift = (n) => `0000000${n}-19ca-4651-86e5-fa29dcdd09d1`;
 
-export const SERVICE = { trainer: 0x1826, power: 0x1818, heart: 0x180d, wahoo: wahoo('ee0d'), zwift: 0xfc82, zwiftOld: zwift(1) };
+export const SERVICE = {
+  trainer: 0x1826, power: 0x1818, heart: 0x180d, wahoo: wahoo('ee0d'), zwift: 0xfc82, zwiftOld: zwift(1),
+  stages: '0c46be5f-9c22-48ff-ae0e-c6eae1a2f4e5', elite: '347b0001-7635-408b-8918-8ff3949ce592', tacx: 'fe031000-17d0-470a-8798-4ad3e1c1f35b', open: 'd273f680-d548-419d-b9d1-fa0472345229',
+  serial: '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
+};
 export const CHANNEL = {
   bikeData: 0x2ad2, control: 0x2ad9, power: 0x2a63, heart: 0x2a37,
   wahooButtons: wahoo('e03c'), wahooGears: wahoo('e03a'),
   zwiftButtons: zwift(2), zwiftSend: zwift(3), zwiftAnswers: zwift(4),
+  stagesButtons: '0c46be60-9c22-48ff-ae0e-c6eae1a2f4e5', eliteButtons: '347b0043-7635-408b-8918-8ff3949ce592', tacxButtons: 'fe031004-17d0-470a-8798-4ad3e1c1f35b', openButtons: 'd273f681-d548-419d-b9d1-fa0472345229',
+  serial: '6e400003-b5a3-f393-e0a9-e50e24dcca9e',
 };
 
 /** Trainer, 2ad2 -> { speed (m/s), cadence (rpm), watts }, each missing if not sent. Two bytes of flags say which fields follow. */
@@ -67,6 +73,34 @@ export function readKickrButtons(view) {
   return out;
 }
 
+const bitsOf = (mask) => [...Array(32).keys()].filter((bit) => (mask >>> bit) & 1);
+
+/** Stages SB20, 0c46be60 -> [bit] of every button held. Two bytes of flags say which masks follow, two bytes each: 1 held, 2 held for long, 4 and 8 released. */
+export const readStagesButtons = (view) => (view.getUint16(0, true) & 1 ? bitsOf(view.getUint16(2, true)) : []);
+
+/** Elite Square, 347b0043 -> [bit] of every button held. The three bytes before the mask are not understood. */
+export const readSquareButtons = (view) => bitsOf(view.getUint32(3));
+
+/** Tacx Neo Bike, fe031004 -> [[button, pressed]]. The first byte says which buttons follow, then one byte each: its top bit is set while pressed. */
+export function readTacxButtons(view) {
+  let i = 1;
+  return ['left', 'right'].filter((_, bit) => view.getUint8(0) & (1 << bit)).map((name) => [name, !!(view.getUint8(i++) & 0x80)]);
+}
+
+/** Cycplus T7 shifter, 6e400003 -> { side, bits: [bit] of every button held }, or null for another message. The last byte is the sum of the others. */
+export function readCycplusButtons(view) {
+  const [start, more, mask, sum] = [0, 1, 2, 3].map((i) => view.getUint8(i));
+  return start === 0xaa && ((start + more + mask) & 255) === sum ? { side: mask & 0x80 ? 'R' : 'L', bits: bitsOf(mask & 0x7f) } : null;
+}
+
+/** OpenBikeControl, d273f681 -> [[button, value]], only those that changed, or null for another message. 0: released, 1: pressed, more: how far. */
+export function readOpenButtons(view) {
+  if (view.getUint8(0) !== 1) return null;
+  const out = [];
+  for (let i = 1; i + 1 < view.byteLength; i += 2) out.push([view.getUint8(i), view.getUint8(i + 1)]);
+  return out;
+}
+
 // Protobuf, as far as needed here: [field number, a number or a run of bytes]
 function* fields(bytes) {
   let i = 0;
@@ -83,7 +117,7 @@ function* fields(bytes) {
 }
 const signed = (n) => (n % 2 ? -(n + 1) / 2 : n / 2);
 const SIDES = { L: ['up', 'left', 'right', 'down'], R: ['Y', 'Z', 'A', 'B'] };
-const BITS = { 'L.left': 0, 'L.up': 1, 'L.right': 2, 'L.down': 3, 'R.A': 4, 'R.B': 5, 'R.Y': 6, 'R.Z': 7, 'L.side': 8, 'R.side': 12 };
+export const ZWIFT_BITS = { 'L.left': 0, 'L.up': 1, 'L.right': 2, 'L.down': 3, 'R.A': 4, 'R.B': 5, 'R.Y': 6, 'R.Z': 7, 'L.side': 8, 'L.side2': 9, 'L.side3': 10, 'L.power': 11, 'R.side': 12, 'R.side2': 13, 'R.side3': 14, 'R.power': 15 };
 
 /** Zwift controllers -> { down: Set of buttons, L, R: paddles from -100 to 100 }, or null for another message. A 0 means pressed.
  *  Older controllers speak for one side at a time (07); newer ones for both (23). */
@@ -98,9 +132,11 @@ export function readPad(view) {
     return out;
   }
   if (bytes[0] !== 0x23) return null;
+  const paddle = (group) => { const f = new Map(fields(group)), side = 'LR'[f.get(1) ?? 0]; if (side) out[side] = signed(f.get(2) ?? 0); };
   for (const [number, value] of fields(body)) {
-    if (number === 1) for (const [name, bit] of Object.entries(BITS)) if (!(Math.floor(value / 2 ** bit) % 2)) out.down.add(name);
-    if (number === 3) { const f = new Map(fields(value)), side = 'LR'[f.get(1) ?? 0]; if (side) out[side] = signed(f.get(2) ?? 0); }
+    if (number === 1) for (const [name, bit] of Object.entries(ZWIFT_BITS)) if (!(Math.floor(value / 2 ** bit) % 2)) out.down.add(name);
+    if (number === 2) for (const [, group] of fields(value)) paddle(group); // first firmware of the Zwift Ride
+    if (number === 3) paddle(value);
   }
   return out;
 }

@@ -1,5 +1,5 @@
 // A ready-made menu: the devices, the resistance and the buttons. A game can use it, or build its own on the same functions.
-import { LAYOUTS } from './index.js';
+import { layoutsOf } from './buttons.js';
 
 const STYLE = `
 .pc-panel { --pc-ink: #16202b; --pc-soft: #56616d; --pc-line: #d5dbe0; --pc-ground: #fff; --pc-accent: #ffd100; color: var(--pc-ink); background: var(--pc-ground); font: inherit; }
@@ -60,7 +60,7 @@ export function createPanel(ride, container) {
       return el('section', {}, el('h3', {}, layout.title), el('p', {}, layout.about), el('div', { className: 'pc-buttons' }, el('strong', {}, 'Button'), el('strong', {}, 'Press'), el('strong', {}, 'Long press'), ...rows), el('p', {}, reset));
     }));
   }
-  const layouts = () => LAYOUTS.filter((l) => ride.devices.some((d) => d.kinds.has('buttons') && (l.key === 'kickr') === d.kinds.has('trainer')));
+  const layouts = () => layoutsOf(ride.devices);
   function draw() {
     drawDevices();
     const state = `${ride.controllable} ${layouts().map((l) => l.key)} ${ride.devices.some((d) => d.hasGears)}`;

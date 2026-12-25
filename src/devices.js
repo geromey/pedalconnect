@@ -2,11 +2,14 @@
 import { SERVICE, CHANNEL, short } from './signals.js';
 import { Reader } from './reader.js';
 import { Trainer } from './trainer.js';
+import { BIKES, bikeOf, findBike, layoutOf } from './bikes.js';
 
-const NAMES = ['KICKR', 'Zwift Play', 'Zwift Ride']; // devices that may not announce a standard service
-const FILTERS = [...[SERVICE.trainer, SERVICE.power, SERVICE.heart].map((id) => ({ services: [id] })), ...NAMES.map((namePrefix) => ({ namePrefix }))];
-// Only asked for when exploring an unknown device: battery, speed and cadence, Tacx, a serial link that several makers use
-const OTHERS = [0x180f, 0x1816, '6e40fec1-b5a3-f393-e0a9-e50e24dcca9e', '6e400001-b5a3-f393-e0a9-e50e24dcca9e'];
+const NAMES = [...new Set(['KICKR', 'Zwift Play', ...BIKES.flatMap((bike) => bike.names)])]; // devices that may not announce a standard service
+const FILTERS = [...[SERVICE.trainer, SERVICE.power, SERVICE.heart, SERVICE.open].map((id) => ({ services: [id] })), ...NAMES.map((namePrefix) => ({ namePrefix }))];
+// Only asked for when exploring an unknown device: battery, speed and cadence, Tacx
+const OTHERS = [0x180f, 0x1816, '6e40fec1-b5a3-f393-e0a9-e50e24dcca9e'];
+// Services that only serve for buttons, looked for on every device
+const BUTTONS = { wahoo: CHANNEL.wahooButtons, stages: CHANNEL.stagesButtons, elite: CHANNEL.eliteButtons, tacx: CHANNEL.tacxButtons, open: CHANNEL.openButtons };
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export class Device {
@@ -18,11 +21,16 @@ export class Device {
     this.connected = false;
     this.notes = []; // what did not work
     this.services = null; // when exploring: { service: { channel: [properties] } }
-    this.reader = new Reader();
+    this.bike = findBike(this.name); // one of BIKES, or null
+    this.chosen = false; // the rider said which bike it is
+    this.speaks = []; // the layouts of the services with buttons that it has
+    this.reader = new Reader(this.bike);
     this.trainer = null;
   }
+  /** Whose buttons it has: keys of LAYOUTS. A bike that speaks two languages keeps the one its first press came in. */
+  get layouts() { return this.reader.layout ? [this.reader.layout] : this.speaks.slice(0, 1); }
   get controllable() { return this.connected && !!this.trainer && !this.trainer.closed; }
-  get hasGears() { return !!this.reader.gear || /^KICKR BIKE/.test(this.name); } // the gear arrives a moment after the connection
+  get hasGears() { return !!this.reader.gear || !!this.bike?.gears; } // the gear arrives a moment after the connection
 }
 
 export class Devices {
@@ -51,6 +59,15 @@ export class Devices {
     }
     this.adding = false; this.on.changed();
     return device;
+  }
+
+  /** The rider says which bike it is, when its name did not tell: a key of BIKES, or null. Connects again, to listen to what that bike has. */
+  async choose(device, key) {
+    this.quiet(device);
+    device.bike = device.reader.bike = bikeOf(key); device.chosen = true;
+    device.connected = false; this.on.changed();
+    try { await this.open(device); } catch (error) { device.connected = true; await this.lost(device); return; }
+    this.on.changed();
   }
 
   async remove(device) {
@@ -86,7 +103,7 @@ export class Devices {
   /** Connects, then listens to everything of use that the device has. */
   async open(device) {
     const { gatt } = device.bluetooth, server = await gatt.connect();
-    device.kinds.clear(); device.notes = [];
+    device.kinds.clear(); device.notes = []; device.speaks = [];
     const listen = async (service, uuid) => {
       const channel = await service.getCharacteristic(uuid), name = short(uuid);
       if (device.listening?.get(name) !== channel) { // after a dropout, some browsers give the same object back
@@ -101,10 +118,12 @@ export class Devices {
       try { service = await server.getPrimaryService(uuid); } catch (error) { if (!gatt.connected) throw error; return false; } // it has no such service
       try { await start(service); device.kinds.add(kind); return true; } catch (error) {
         if (!gatt.connected) throw error;
-        device.notes.push(`No ${kind}: ${error.message}`);
+        if (error.name !== 'NotFoundError' || kind === 'trainer') device.notes.push(`No ${kind}: ${error.message}`); // several makers use the same service without the buttons
         return false;
       }
     };
+    const buttons = async (name, uuid, start) => { const found = await part('buttons', uuid, start); if (found) { recognise(name); device.speaks.push(layoutOf(name, device.bike)); } return found; };
+    const recognise = (service) => { const bike = !device.chosen && BIKES.find((b) => b.service === service); if (bike && (bike.frame || device.kinds.has('trainer'))) device.bike = device.reader.bike = bike; }; // surer than the name
 
     if (await part('trainer', SERVICE.trainer, (s) => listen(s, CHANNEL.bikeData))) {
       try {
@@ -113,11 +132,13 @@ export class Devices {
         await trainer.start();
         device.trainer = trainer;
       } catch (error) { if (!gatt.connected) throw error; device.notes.push(`No resistance: ${error.message}`); }
-      await part('buttons', SERVICE.wahoo, (s) => listen(s, CHANNEL.wahooButtons));
       await part('gear', SERVICE.wahoo, (s) => listen(s, CHANNEL.wahooGears));
     } else await part('power', SERVICE.power, (s) => listen(s, CHANNEL.power)); // a trainer repeats its watts as a power meter: once is enough
     await part('heart', SERVICE.heart, (s) => listen(s, CHANNEL.heart));
-    if (!device.kinds.size) for (const id of [SERVICE.zwift, SERVICE.zwiftOld]) if (await part('buttons', id, (s) => this.greet(s, listen))) break;
+    for (const [name, channel] of Object.entries(BUTTONS)) await buttons(name, SERVICE[name], (s) => listen(s, channel));
+    // Other devices have these two services for something else: a trainer with virtual gears has the first, and greeting it could change how it works
+    if (!device.kinds.size || device.bike?.speaks.zwift) for (const id of [SERVICE.zwift, SERVICE.zwiftOld]) if (await buttons('zwift', id, (s) => this.greet(s, listen))) break;
+    if (device.bike?.speaks.serial) await buttons('serial', SERVICE.serial, (s) => listen(s, CHANNEL.serial));
     if (device.explore) await this.explore(device, server);
     if (!device.kinds.size && !device.explore) throw Object.assign(new Error(`${device.name} sends nothing that PedalConnect understands yet.`), { friendly: true });
     if (!gatt.connected) throw new Error('The device went away.');
@@ -148,11 +169,12 @@ export class Devices {
 
   hear(device, channel, view) {
     this.on.frame({ device, channel, bytes: bytesOf(view) });
-    const { reader } = device, before = new Set(reader.down), kind = reader.read(channel, view, performance.now());
+    const { reader } = device, before = new Set(reader.down), shown = device.layouts[0], kind = reader.read(channel, view, performance.now());
     if (!kind) return;
     for (const id of before) if (!reader.down.has(id)) this.on.button(id, false, device);
     for (const id of reader.down) if (!before.has(id)) this.on.button(id, true, device);
     this.on.heard(device, kind);
+    if (device.layouts[0] !== shown) this.on.changed();
   }
 }
 const bytesOf = (view) => new Uint8Array(view.buffer.slice(view.byteOffset, view.byteOffset + view.byteLength));

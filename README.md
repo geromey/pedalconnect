@@ -12,6 +12,8 @@ npm start      # http://localhost:8080
 
 - `/`: the presentation, with a small game to ride with a real or a simulated trainer.
 - `/cave.html`: the Pain Cave. It tests your hardware step by step, compares two power sources and measures the resistance. If the rider agrees, the recording is sent to the server.
+- `/bikes.html`: the smart bikes and their buttons. Press them all, see which answer, and steer.
+- `/compatible.html`: what is tested on a real device, what should work, and what is missing.
 - `/examples/minimal.html`: the smallest game.
 
 Recordings received are kept in `local/captures/`, or in the folder named by `CAPTURES`. `npm run captures` lists them. They cannot be read from outside.
@@ -53,7 +55,8 @@ A page without modules can load `dist/pedalconnect.js` (made by `npm run build`)
 | | |
 |---|---|
 | `add()`, `remove(device)`, `close()` | Devices. `add()` resolves to the device, or to `null`: `message` then says why |
-| `devices`, `supported`, `adding`, `message` | State. A device has `name`, `kinds`, `connected`, `controllable`, `notes` |
+| `choose(device, key)` | The rider says which bike it is, if `device.bike` is wrong or `null`. `key` comes from `BIKES` |
+| `devices`, `supported`, `adding`, `message` | State. A device has `name`, `kinds`, `connected`, `controllable`, `bike`, `notes` |
 | `read()` | `{ pedals, watts, cadence, heartRate, steer, brake, gear }`. `cadence` and `heartRate` are `null` if nothing measures them |
 | `holding(action)` | Whether a held action is on |
 | `setSlope(percent, { speed })` | Slope under the rider. `speed`, in m/s, makes virtual gears more accurate |
@@ -66,10 +69,17 @@ A page without modules can load `dist/pedalconnect.js` (made by `npm run build`)
 | Module | Content |
 |---|---|
 | `Motion`, from `pedalconnect` | Turns watts into speed, for a game without its own physics |
+| `BIKES`, `PROOF`, `findBike(name)`, from `pedalconnect` | The smart bikes, how many buttons each has, and what their reading rests on |
 | `pedalconnect/panel` | A ready-made menu: `createPanel(ride, element)` |
 | `pedalconnect/simulator` | Devices that do not exist: `createSimulator()` |
 | `pedalconnect/capture` | Records what devices send, and reads it back |
 | `pedalconnect/analysis` | Compares two power sources, measures the resistance |
+
+## Which bike is it?
+
+The library recognises a smart bike by its Bluetooth name, then by the services only that bike has. The answer is in `device.bike`, or `null`. The browser always makes the rider pick the device in its list first.
+
+Ask the rider when `device.bike` is `null`, and let them correct it: some names are not known for sure. See [devices/smart-bikes.md](devices/smart-bikes.md).
 
 ## Safety
 

@@ -1,10 +1,11 @@
 // PedalConnect: connects smart trainers, power meters, heart rate straps and controllers to a web game. Start with createRide().
 import { Devices } from './devices.js';
 import { Buttons, LAYOUTS } from './buttons.js';
+import { BIKES, PROOF, findBike } from './bikes.js';
 import { RATIOS, gearRatio, virtualSlope } from './gears.js';
 import { AIR, Motion } from './motion.js';
 
-export { Motion, LAYOUTS };
+export { Motion, LAYOUTS, BIKES, PROOF, findBike };
 export const VERSION = '0.1.0';
 
 const SILENT = 4000, HEART_SILENT = 5000; // ms without news: the values no longer count
@@ -58,6 +59,8 @@ export class Ride {
   /** Call it from a click. { explore: true } accepts any device and listens to all of it. */
   add({ bluetooth = this.bluetooth, ...options } = {}) { return this.hub.add(bluetooth, options); }
   remove(device) { return this.hub.remove(device); }
+  /** The rider says which bike it is: a key of BIKES, or null. Only needed if `device.bike` is wrong or null. */
+  choose(device, key) { return this.hub.choose(device, key); }
   /** Flat road, then lets every device go. */
   async close() { await Promise.all(this.devices.map((d) => this.remove(d))); }
 
@@ -73,14 +76,14 @@ export class Ride {
     const now = performance.now(), { source } = this;
     const fresh = this.devices.map((d) => d.reader).filter((r) => now - r.pedalledAt < SILENT);
     const pull = (pick) => Math.max(0, ...this.devices.map((d) => travel(pick(d.reader.paddles))));
-    const { buttons } = this;
+    const { buttons } = this, amount = (key) => this.devices.reduce((sum, d) => sum + d.reader[key], 0);
     return {
       pedals: this.devices.some((d) => d.kinds.has('trainer') || d.kinds.has('power')),
       watts: Math.max(0, source?.reader.watts ?? 0),
       cadence: source?.reader.cadence ?? fresh.find((r) => r.cadence !== undefined)?.cadence ?? null,
       heartRate: this.devices.find((d) => d.reader.heartRate && now - d.reader.beatAt < HEART_SILENT)?.reader.heartRate ?? null,
-      steer: clamp(pull((p) => p.R) - pull((p) => -p.L) + buttons.level('right', 0.4, 0.5) - buttons.level('left', 0.4, 0.5), -1, 1),
-      brake: Math.max(pull((p) => p.L), pull((p) => -p.R), buttons.level('brake', 0.2, 0.6)),
+      steer: clamp(pull((p) => p.R) - pull((p) => -p.L) + amount('steer') + buttons.level('right', 0.4, 0.5) - buttons.level('left', 0.4, 0.5), -1, 1),
+      brake: Math.min(1, Math.max(pull((p) => p.L), pull((p) => -p.R), amount('brake'), buttons.level('brake', 0.2, 0.6))),
       gear: this.gear,
     };
   }

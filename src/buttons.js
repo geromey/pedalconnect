@@ -9,21 +9,72 @@ export const BUILT_IN = {
   gearUp: { name: 'Gear up', control: 'gears' }, gearDown: { name: 'Gear down', control: 'gears' },
 };
 
-/** Devices with buttons. usual: what a button does if the game steers, brakes or shifts. free: given to the game's actions, in this order.
- *  The Kickr's gear levers are left out: they already change the bike's own gears. */
+/** Devices with buttons. usual: what a button does if the game steers, brakes or shifts. fixed: cannot be changed. free: given to the game's actions, in this order.
+ *  others: buttons a game cannot use, only listed for tests; a lever that already changes the bike's own gears is one of them. paddles: it also has two. */
+const KICKR = { 0: 'Left brake', 6: 'Right brake', 4: 'Left lever, shift up', 3: 'Left lever, shift down', 10: 'Right lever, shift up', 9: 'Right lever, shift down' };
+const PAD = { 'L.up': 'Left, up', 'L.down': 'Left, down', 'L.left': 'Left, left', 'L.right': 'Left, right' }, LETTERS = { 'R.Y': 'Right, Y', 'R.Z': 'Right, Z', 'R.A': 'Right, A', 'R.B': 'Right, B' };
 export const LAYOUTS = [
   {
     key: 'kickr', title: 'Wahoo Kickr Bike', about: 'The levers always brake.',
-    names: { 1: 'Top left, front', 2: 'Top left, rear', 8: 'Top right, front', 7: 'Top right, rear', 5: 'Inner left', 11: 'Inner right' },
+    names: { 1: 'Top left, front', 2: 'Top left, rear', 8: 'Top right, front', 7: 'Top right, rear', 5: 'Inner left', 11: 'Inner right' }, others: KICKR,
     usual: { 5: 'left', 11: 'right' }, fixed: { 0: 'brake', 6: 'brake' }, free: ['1', '2', '8', '7', '5', '11'],
   },
   {
-    key: 'play', title: 'Zwift controllers', about: 'The paddles steer when pushed outwards and brake when pulled inwards.',
-    names: { 'L.up': 'Left, up', 'L.down': 'Left, down', 'L.left': 'Left, left', 'L.right': 'Left, right', 'L.side': 'Left, side', 'R.Y': 'Right, Y', 'R.Z': 'Right, Z', 'R.A': 'Right, A', 'R.B': 'Right, B', 'R.side': 'Right, side' },
+    key: 'kickrpro', title: 'Wahoo Kickr Bike Pro', about: 'The levers always brake.',
+    names: { 1: 'Left, up', 2: 'Left, down', 12: 'Left, left', 13: 'Left, right', 7: 'Right, Y', 14: 'Right, Z', 15: 'Right, A', 8: 'Right, B', 5: 'Inner left', 11: 'Inner right' }, others: KICKR,
+    usual: { 5: 'left', 11: 'right' }, fixed: { 0: 'brake', 6: 'brake' }, free: ['15', '8', '7', '14', '1', '2', '12', '13', '5', '11'],
+  },
+  {
+    key: 'stages', title: 'Stages SB20', about: 'The other buttons change the bike’s own gears.',
+    names: { 2: 'Left, third button', 5: 'Right, third button' }, others: { 0: 'Left, up', 1: 'Left, down', 3: 'Right, up', 4: 'Right, down' },
+    usual: { 2: 'left', 5: 'right' }, fixed: {}, free: ['2', '5'],
+  },
+  {
+    key: 'tacx', title: 'Tacx Neo Bike', about: 'The shift buttons change the bike’s own gears.',
+    names: { left: 'Inner left', right: 'Inner right' }, usual: { left: 'left', right: 'right' }, fixed: {}, free: ['left', 'right'],
+  },
+  {
+    key: 'square', title: 'Elite Square', about: 'The levers always brake.',
+    names: { 9: 'Left, up', 11: 'Left, down', 8: 'Left, left', 10: 'Left, right', 13: 'Left, X', 12: 'Left, square', 15: 'Left, inner button', 1: 'Left lever, 1', 0: 'Left lever, 2', 25: 'Right, Y', 26: 'Right, Z', 24: 'Right, A', 27: 'Right, B', 29: 'Right, circle', 28: 'Right, triangle', 31: 'Right, inner button', 17: 'Right lever, 1', 16: 'Right lever, 2' },
+    others: { 14: 'Left brake', 30: 'Right brake' },
+    usual: { 13: 'left', 29: 'right', 17: 'gearUp', 16: 'gearDown', 1: 'gearUp', 0: 'gearDown' }, fixed: { 14: 'brake', 30: 'brake' },
+    free: ['24', '27', '25', '26', '28', '12', '9', '11', '8', '10', '15', '31', '1', '0', '17', '16', '13', '29'],
+  },
+  {
+    key: 't7', title: 'Cycplus T7', about: 'Its shifters no longer change the bike’s gears while they are connected here.',
+    names: { 'L.0': 'Left, shift up', 'L.1': 'Left, shift down', 'L.3': 'Left, rear arrow', 'L.4': 'Left, front arrow', 'R.0': 'Right, shift up', 'R.1': 'Right, shift down', 'R.3': 'Right, rear arrow', 'R.4': 'Right, front arrow' },
+    usual: { 'L.3': 'left', 'R.3': 'right', 'R.0': 'gearUp', 'R.1': 'gearDown' }, fixed: {}, free: ['R.4', 'L.4', 'L.0', 'L.1', 'R.3', 'L.3', 'R.0', 'R.1'],
+  },
+  {
+    key: 'open', title: 'OpenBikeControl, such as the Stages SB200', about: 'The bike sends actions. Set which button sends which in the app of its maker.',
+    names: { 24: 'Steer left', 25: 'Steer right', 16: 'Up', 17: 'Down', 18: 'Left', 19: 'Right', 20: 'Select', 21: 'Back', 22: 'Menu', 23: 'Home', 1: 'Shift up', 2: 'Shift down' }, others: { 26: 'Brake' },
+    usual: { 24: 'left', 25: 'right', 1: 'gearUp', 2: 'gearDown' }, fixed: {}, free: ['20', '21', '16', '17', '22', '23', '18', '19', '24', '25', '1', '2'],
+  },
+  {
+    key: 'play', title: 'Zwift controllers', about: 'The paddles steer when pushed outwards and brake when pulled inwards.', paddles: true,
+    names: { ...PAD, 'L.side': 'Left, side', ...LETTERS, 'R.side': 'Right, side' },
     usual: { 'L.left': 'left', 'L.right': 'right', 'L.up': 'gearUp', 'L.down': 'gearDown' }, fixed: {},
     free: ['R.A', 'R.B', 'R.Y', 'R.Z', 'R.side', 'L.side', 'L.up', 'L.down', 'L.left', 'L.right'],
   },
+  {
+    key: 'ride', title: 'Zwift Ride and bikes that speak like it', about: 'The paddles steer when pushed outwards and brake when pulled inwards.', paddles: true,
+    names: { ...PAD, 'L.side': 'Left, shift 1', 'L.side2': 'Left, shift 2', 'L.side3': 'Left, third shift button', ...LETTERS, 'R.side': 'Right, shift 1', 'R.side2': 'Right, shift 2', 'R.side3': 'Right, third shift button' },
+    others: { 'L.power': 'Left, on and off', 'R.power': 'Right, on and off' },
+    usual: { 'L.left': 'left', 'L.right': 'right', 'R.side': 'gearUp', 'R.side2': 'gearUp', 'L.side': 'gearDown', 'L.side2': 'gearDown' }, fixed: {},
+    free: ['R.A', 'R.B', 'R.Y', 'R.Z', 'L.up', 'L.down', 'R.side3', 'L.side3', 'L.left', 'L.right', 'R.side', 'R.side2', 'L.side', 'L.side2'],
+  },
 ];
+
+/** The layouts of the devices connected now, each once */
+export const layoutsOf = (devices) => LAYOUTS.filter((l) => devices.some((d) => d.layouts.includes(l.key)));
+
+export const PADDLES = [['L', -1, 'Left paddle, outwards'], ['L', 1, 'Left paddle, inwards'], ['R', 1, 'Right paddle, outwards'], ['R', -1, 'Right paddle, inwards']];
+/** Every button of a layout, for a test -> [{ id, name, side: 'left', 'right' or '' }]. Paddles are named 'paddle.L.-1'. */
+export function everyButton({ key, names, others = {}, paddles }) {
+  const list = Object.entries({ ...names, ...others }).map(([button, name]) => [`${key}.${button}`, name]);
+  if (paddles) list.push(...PADDLES.map(([side, way, name]) => [`paddle.${side}.${way}`, name]));
+  return list.map(([id, name]) => ({ id, name, side: key === 'open' ? '' : /left/i.test(name) && !/^right/i.test(name) ? 'left' : 'right' }));
+}
 
 export class Buttons {
   /** actions: the game's, { hop: 'Hop', horn: { name: 'Horn', hold: true, buttons: ['play.L.side'] } }. controls: 'steer', 'brake', 'gears'.
