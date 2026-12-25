@@ -6,8 +6,8 @@ import { createSimulator } from '../src/simulator.js';
 import { fromHex } from '../src/capture.js';
 import { Finder } from '../site/finder.js';
 
-const TACX = 'fe031004', GEAR = 'e03a';
-const learnt = (...frames) => { const f = new Finder(['2ad2']); for (const [channel, hex] of frames) f.frame(0, 'd1', channel, fromHex(hex)); f.listen(); return f; };
+const TACX = 'fe031004', TEETH = 'fe031003', GEAR = 'e03a';
+const learnt = (...frames) => { const f = new Finder(); for (const [channel, hex] of frames) f.frame(0, 'd1', channel, fromHex(hex)); f.listen(); return f; };
 
 test('an unknown button is told from the known ones, the clocks and the power', () => {
   const f = learnt([TACX, '030000'], ['clock', '0100'], ['clock', '0200'], ['2ad2', '4400']), say = (t, channel, hex) => f.frame(t, 'd1', channel, fromHex(hex));
@@ -15,6 +15,9 @@ test('an unknown button is told from the known ones, the clocks and the power', 
   // Recorded on a Tacx Neo Bike Smart: the inner left button, down then up, then the state it repeats, with one more press in it
   say(2, TACX, '0181'); f.known(2, 'd1'); say(2.16, TACX, '0101'); f.known(2.16, 'd1'); say(4.2, TACX, '030100'); say(6.2, TACX, '030100');
   assert.deepEqual(f.sources, []); assert(!f.found);
+  // Recorded on the same bike: its power vectors, which are not a button, then a shift
+  const bike = learnt([TEETH, '032c10'], ['2a64', '187000']); bike.frame(1, 'd1', '2a64', fromHex('1871005c00')); bike.frame(1.1, 'd1', '2a64', fromHex('184200')); assert(!bike.found);
+  bike.frame(2, 'd1', TEETH, fromHex('0135')); bike.frame(4, 'd1', TEETH, fromHex('033510')); assert.deepEqual(bike.sources, [{ device: 'd1', channel: TEETH, messages: 2 }]);
   // Made up: another button on the same channel, then one that only shows as a change of gear
   assert(say(8, TACX, '0481')); assert(!f.found, 'one message can be anything'); say(8.1, TACX, '0401'); assert(f.found);
   assert.deepEqual(f.sources, [{ device: 'd1', channel: TACX, messages: 2 }]);

@@ -6,9 +6,11 @@ The Pain Cave can test only the buttons: tick the box at the start, or open `cav
 
 `ride.explore(device)` listens to every channel of a device already connected, without choosing it again.
 
-Tested on December 25, 2026: automated tests, and Chrome on Linux with simulated devices. The detection was also replayed on the recordings of a Tacx Neo Bike Smart, a Kickr Bike Shift and Zwift Play controllers, to count false alarms. It has not found a button on a real bike yet.
+Tested on December 25, 2026: automated tests, and Chrome on Linux with simulated devices. The detection was also replayed on the recordings of a Tacx Neo Bike Smart, a Kickr Bike Shift and Zwift Play controllers, to count false alarms.
 
-A Tacx Neo Bike Smart (T8000) was ridden with version 0.1.0 in the Pain Cave, with Chrome on Android: power, cadence and its two inner buttons work. The resistance was not measured, and its other buttons are still unknown.
+A Tacx Neo Bike Smart (T8000) was ridden with version 0.1.0 in the Pain Cave, with Chrome on Android: power, cadence and its two inner buttons work. The resistance follows the slope, for a bike and rider of about 67 to 72 kg, to be confirmed at a steadier pace.
+
+On that bike, the search for extra buttons showed that the four shift buttons only send the new gear, in teeth. `ride.read().gear` now gives it: `{ virtual: false, frontTeeth, rearTeeth }`. The display was tested with a simulated bike and recorded frames only. The search also took the power vectors (`2a64`) for a button: it now ignores every channel of the Bluetooth standard.
 
 The menu of `createPanel()` now starts with the game's actions. The player adds a button by pressing it on the device; holding it sets a long press. Below, every button of the device is listed, including the reserved ones: brakes, paddles, and the levers that shift a bike's own gears. `examples/settings.html` shows it with simulated devices.
 

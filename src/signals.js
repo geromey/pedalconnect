@@ -18,7 +18,7 @@ export const CHANNEL = {
   bikeData: 0x2ad2, control: 0x2ad9, power: 0x2a63, csc: 0x2a5b, heart: 0x2a37,
   wahooButtons: wahoo('e03c'), wahooGears: wahoo('e03a'),
   zwiftButtons: zwift(2), zwiftSend: zwift(3), zwiftAnswers: zwift(4),
-  stagesButtons: '0c46be60-9c22-48ff-ae0e-c6eae1a2f4e5', eliteButtons: '347b0043-7635-408b-8918-8ff3949ce592', eliteAngle: '347b0030-7635-408b-8918-8ff3949ce592', eliteSend: '347b0031-7635-408b-8918-8ff3949ce592', eliteAnswers: '347b0032-7635-408b-8918-8ff3949ce592', tacxButtons: 'fe031004-17d0-470a-8798-4ad3e1c1f35b', openButtons: 'd273f681-d548-419d-b9d1-fa0472345229',
+  stagesButtons: '0c46be60-9c22-48ff-ae0e-c6eae1a2f4e5', eliteButtons: '347b0043-7635-408b-8918-8ff3949ce592', eliteAngle: '347b0030-7635-408b-8918-8ff3949ce592', eliteSend: '347b0031-7635-408b-8918-8ff3949ce592', eliteAnswers: '347b0032-7635-408b-8918-8ff3949ce592', tacxButtons: 'fe031004-17d0-470a-8798-4ad3e1c1f35b', tacxGears: 'fe031003-17d0-470a-8798-4ad3e1c1f35b', openButtons: 'd273f681-d548-419d-b9d1-fa0472345229',
   serial: '6e400003-b5a3-f393-e0a9-e50e24dcca9e',
 };
 
@@ -70,6 +70,15 @@ export function readGear(view) {
   if (view.byteLength < 6 || !(view.getUint8(0) & 1)) return undefined;
   const [front, rear, fronts, rears] = [2, 3, 4, 5].map((i) => view.getUint8(i));
   return front < fronts && rear < rears ? { front: front + 1, fronts, rear: rear + 1, rears } : undefined;
+}
+
+/** Tacx Neo Bike, fe031003 -> { frontTeeth, rearTeeth }, only those it says. The first byte says which follow, then one byte each: a number of teeth. */
+export function readTacxGear(view) {
+  const flags = view.getUint8(0), out = {};
+  let i = 1;
+  if (flags & 1) out.frontTeeth = view.getUint8(i++);
+  if (flags & 2) out.rearTeeth = view.getUint8(i++);
+  return out;
 }
 
 /** Kickr Bike, a026e03c -> [[bit, pressed]]. Two bytes say which buttons follow, then one byte each: its top bit is set while pressed. */

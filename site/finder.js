@@ -1,10 +1,12 @@
 // Finds a button that PedalConnect does not know: first it learns what the devices say while nothing is pressed, then it notices what is different.
 const AFTER = 3; // seconds after a known press during which its device may still speak of it: the Tacx Neo Bike repeats its state every 2 s
 
+/** The channels of the Bluetooth standard, in the short form of signals.js, such as 2a64: they measure the ride and change all the time. A maker puts its buttons on its own. */
+const STANDARD = /^2[ab][0-9a-f]{2}$/;
+
 export class Finder {
-  /** ignored: channels that change all the time without any button, such as the power. In the short form of signals.js. */
-  constructor(ignored = []) {
-    this.ignored = new Set(ignored); this.learning = true;
+  constructor() {
+    this.learning = true;
     this.usual = new Map(); // messages of one length on one channel -> the values each byte had
     this.pressed = new Map(); // device -> when one of its known buttons last moved
     this.heard = []; // { t, device, channel } of every message that is different
@@ -13,7 +15,7 @@ export class Finder {
 
   /** One message, at `t` seconds. Returns true if it is different from those received while nothing was pressed. */
   frame(t, device, channel, bytes) {
-    if (this.ignored.has(channel)) return false;
+    if (STANDARD.test(channel)) return false;
     const key = `${device} ${channel} ${bytes.length}`, usual = this.usual.get(key);
     if (this.learning) {
       if (usual) bytes.forEach((b, i) => usual[i].add(b)); else this.usual.set(key, [...bytes].map((b) => new Set([b])));

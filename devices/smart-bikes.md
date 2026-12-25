@@ -34,7 +34,7 @@ The first and second Kickr Bikes are not told apart: their buttons are read the 
 |---|---|---|
 | Kickr Bikes | `a026ee0d-…`, `a026e03c-…` | See the [Kickr Bike Shift](wahoo-kickr-bike-shift.md). The Pro adds bits 12 to 15. It may speak the Zwift format instead: sources disagree, so both are read |
 | Stages SB20 | `0c46be5f-…`, `0c46be60-…` | A mask of the buttons held. Buttons 4 and 5 of a side repeat 1 and 2 |
-| Tacx Neo Bike | See `src/signals.js` | The two inner buttons. Firmware 4.5.0 or later on the Smart |
+| Tacx Neo Bike | `fe031000-…`, `fe031004-…` and `fe031003-…` | The two inner buttons, and the gear in teeth. Firmware 4.5.0 or later on the Smart |
 | Stages SB200 | OpenBikeControl | Pairs of action and state. The rider sets which button sends which action in the Stages app |
 | Zwift Ride | `fc82` | See the [Zwift controllers](zwift-play.md). A 32-bit mask, then the paddles |
 | Elite Square | See `src/signals.js` | A 32-bit mask. Another project describes a second characteristic, in another format, which is not read |
@@ -44,27 +44,31 @@ The first and second Kickr Bikes are not told apart: their buttons are read the 
 
 - **Zwift Ride**: sources disagree on the bits from Z onwards. We use `0x80` for Z, as three projects do; another says `0x100`. The second version stays silent until Zwift has unlocked it.
 - **Muov**: its buttons are read as those of a Zwift Ride. That is an assumption. How it sends the leaning is unknown.
-- **Tacx**: whether the four shift buttons and the brakes send anything. See below.
+- **Tacx**: whether the brakes send anything. See below.
 - **Wattbike**: only the gear is known to be sent, by the first Atom. It is not read.
 
 A recording made in the Pain Cave settles any of these.
 
 ## Tacx Neo Bike Smart
 
-One rider, December 25, 2026, model T8000, version 0.1.0, Chrome on Android, in the Pain Cave. Firmware not noted.
+One rider, twice, on December 25, 2026, model T8000, version 0.1.0 then commit `f5481c5`, Chrome on Android, in the Pain Cave. Firmware not noted.
 
-- **Recorded**: power and cadence follow the rider. The trainer accepted a 2% slope, then 0%. The two inner buttons answered under their own names, on `fe031004`:
+Power and cadence follow the rider. The two inner buttons answered under their own names. The four shift buttons never send a press: they only show as a change of gear.
 
-| Bytes | When |
-|---|---|
-| `01 81`, then `01 01` | Inner left, first press: down, up |
-| `01 82`, then `01 02` | The same, second press |
-| `02 81`, then `02 01` | Inner right, first press |
-| `03 02 01` | Every 2 s: both buttons, up, after two presses on the left and one on the right |
+| Channel | Bytes recorded | When |
+|---|---|---|
+| `fe031004` | `01 81`, then `01 01` | Inner left, first press: down, up |
+| | `01 82`, then `01 02` | The same, second press |
+| | `02 81`, then `02 01` | Inner right, first press |
+| | `03 02 01` | Every 2 s: both buttons, up, after two presses on the left and one on the right |
+| `fe031003` | `03 2c 10` | Every 2 s: 44 teeth in front, 16 at the back |
+| | `01 35`, then `01 2c` | Left shift buttons: 53 teeth, then 44 |
+| | `02 12`, then `02 10` | Right shift buttons: 18 teeth, then 16 |
+| `fe031002` | `01 00 00` | Every 2 s, never anything else. Meaning unknown |
 
-- **Deduced from these bytes**: the low bits count the presses.
-- **Not measured**: the resistance. The rider's pace changed too much.
-- **Unknown**: the shift buttons and the brakes. The test did not ask for them, and only listened to the channels the library reads. **Add an extra button**, in the Pain Cave, now listens to the others.
+- **Deduced**: the low bits of `fe031004` count the presses. `fe031003` holds teeth: in the three gears used, the speed divided by the cadence and by that ratio always gives a wheel of 2.14 m.
+- **Resistance**: it follows the slope. In the same gear, 2% took the force at the wheel from 11.3 to 24.6 N, and 0% brought it back to 11.4 N. That is a bike and rider of about 67 to 72 kg. The Pain Cave refused this result because the rider slowed down on the slope, so it is to be confirmed.
+- **Unknown**: the brakes. The rider made other tries without saying which button was pressed, and no press showed on the channels of Tacx. Nor do we know what the bike sends when it cannot shift any further.
 
 ## Sources
 

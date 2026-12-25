@@ -3,7 +3,7 @@
 | Device | Decoding tested on | Resistance measured | Ridden for real |
 |---|---|---|---|
 | [Wahoo Kickr Bike Shift](wahoo-kickr-bike-shift.md) | Recorded frames | About 75 to 85 kg simulated, to be confirmed | December 25, 2026, version 0.1.0 |
-| [Tacx Neo Bike Smart](smart-bikes.md#tacx-neo-bike-smart), T8000 | Recorded frames | Not yet: the pace changed too much | December 25, 2026, version 0.1.0 |
+| [Tacx Neo Bike Smart](smart-bikes.md#tacx-neo-bike-smart), T8000 | Recorded frames | About 67 to 72 kg simulated, to be confirmed | December 25, 2026, version 0.1.0 |
 | [Other smart bikes](smart-bikes.md): the list, their buttons, and what is known of each | Bike by bike | Not yet | Not yet |
 | [Favero Assioma](favero-assioma.md) | Recorded frames | Does not apply | December 25, 2026, version 0.1.0 |
 | [Zwift Play](zwift-play.md), older firmware | Recorded frames | Does not apply | December 25, 2026, version 0.1.0 |

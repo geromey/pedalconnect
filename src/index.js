@@ -122,7 +122,8 @@ export class Ride {
   // --- Gears ---
   /** Virtual gears are on: the player asked for them, and the trainer has none of its own. */
   get virtual() { return this.settings.virtualGears && this.controllable && !this.devices.some((d) => d.kinds.has('trainer') && d.hasGears); }
-  /** { virtual: true, number, count, ratio }, or the bike's own { virtual: false, front, fronts, rear, rears }, or null */
+  /** { virtual: true, number, count, ratio }, or the bike's own, or null.
+   *  Its own is { virtual: false, front, fronts, rear, rears } in positions, or { virtual: false, frontTeeth, rearTeeth } on a Tacx Neo Bike. */
   get gear() {
     if (this.virtual) return { virtual: true, number: this.gearIndex + 1, count: RATIOS.length, ratio: RATIOS[this.gearIndex] };
     const own = this.devices.find((d) => d.reader.gear)?.reader.gear;

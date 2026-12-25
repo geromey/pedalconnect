@@ -124,7 +124,9 @@ export function createSimulator({ choose = (devices) => devices[0] } = {}) {
   const zwiftParts = (bike) => ({ [service.zwift]: { [ids.zwiftButtons]: null, [ids.zwiftSend]: (bytes) => { bike().greeted = new TextDecoder().decode(bytes) === 'RideOn'; }, [ids.zwiftAnswers]: null } });
   const frame = new SimDevice('Zwift Ride (simulated)', zwiftParts(() => frame)), muov = makeTrainer('MUOV (simulated)', zwiftParts(() => muov));
   const pro = makeTrainer('KICKR BIKE PRO (simulated)', { [service.wahoo]: { [ids.wahooButtons]: null } }), sb20 = makeTrainer('Stages Bike (simulated)', { [service.stages]: { [ids.stagesButtons]: null } });
-  const sb200 = makeTrainer('SB200 (simulated)', { [service.open]: { [ids.openButtons]: null } }), tacx = makeTrainer('Tacx Neo Bike (simulated)', { [service.tacx]: { [ids.tacxButtons]: null } });
+  const sb200 = makeTrainer('SB200 (simulated)', { [service.open]: { [ids.openButtons]: null } }), tacx = makeTrainer('Tacx Neo Bike (simulated)', { [service.tacx]: { [ids.tacxButtons]: null, [ids.tacxGears]: null } }, (d) => {
+    d.channels[ids.tacxGears].started = () => setTimeout(() => d.channels[ids.tacxGears].say([3, 44, 16]), 5); // a recorded gear
+  });
   const square = new SimDevice('SQUARE (simulated)', { [service.elite]: { [ids.eliteButtons]: null } });
   const [t7left, t7right] = ['L', 'R'].map((side) => new SimDevice(`T7H-${side} (simulated)`, { [service.serial]: { [ids.serial]: null } }));
 

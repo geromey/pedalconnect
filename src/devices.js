@@ -133,6 +133,7 @@ export class Devices {
         device.trainer = trainer;
       } catch (error) { if (!gatt.connected) throw error; device.notes.push(`No resistance: ${error.message}`); }
       await part('gear', SERVICE.wahoo, (s) => listen(s, CHANNEL.wahooGears));
+      await part('gear', SERVICE.tacx, (s) => listen(s, CHANNEL.tacxGears));
     } else if (!await part('power', SERVICE.power, (s) => listen(s, CHANNEL.power))) {
       // Use one stream per device so duplicate crank counters never mix.
       await part('csc', SERVICE.csc, (s) => listen(s, CHANNEL.csc));

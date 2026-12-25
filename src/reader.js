@@ -1,5 +1,5 @@
 // Remembers what one device last said. Used live and to read captures back, so that a replay tests the real thing.
-import { CHANNEL, short, readBike, readPower, readCsc, cadenceBetween, readHeart, readGear, readKickrButtons, readStagesButtons, readSquareButtons, readAngle, readTacxButtons, readCycplusButtons, readOpenButtons, readPad } from './signals.js';
+import { CHANNEL, short, readBike, readPower, readCsc, cadenceBetween, readHeart, readGear, readKickrButtons, readStagesButtons, readSquareButtons, readAngle, readTacxButtons, readTacxGear, readCycplusButtons, readOpenButtons, readPad } from './signals.js';
 import { layoutOf } from './bikes.js';
 
 const CRANK_STOPPED = 3000; // ms without a crank turn: the legs are at rest
@@ -16,6 +16,7 @@ export class Reader {
 
   reset() {
     this.watts = this.cadence = this.speed = this.gear = undefined; // undefined: never sent
+    this.teeth = {}; // the gear of a bike that says it in teeth, maybe one wheel only
     this.heartRate = null;
     this.paddles = { L: 0, R: 0 };
     this.steer = 0; this.brake = 0; // sent as an amount, on top of the paddles and buttons
@@ -55,6 +56,10 @@ export class Reader {
         return 'heart';
       case id.wahooGears:
         this.gear = readGear(view) ?? this.gear;
+        return 'gear';
+      case id.tacxGears:
+        this.teeth = { ...this.teeth, ...readTacxGear(view) }; // a shift only says the wheel that changed
+        if (this.teeth.frontTeeth && this.teeth.rearTeeth) this.gear = this.teeth;
         return 'gear';
       case id.wahooButtons:
         return this.change('wahoo', readKickrButtons(view));

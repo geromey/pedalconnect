@@ -5,7 +5,6 @@ import { createSimulator } from './src/simulator.js';
 import { about, el } from './src/panel.js';
 import { Recorder, writeCapture, decodeCapture, anonymous } from './src/capture.js';
 import { comparePower, held, measureSlope, settled } from './src/analysis.js';
-import { CHANNEL, short } from './src/signals.js';
 import { Finder } from './finder.js';
 import { Sender } from './send.js';
 import { gearText } from './gear.js';
@@ -179,7 +178,6 @@ function drawButtons() {
 
 // --- Buttons that are not in the list: we notice one, the rider says where it is ---
 const LEARN = 6, SIDES = { left: 'Left', right: 'Right', middle: 'Middle' }; // seconds without any button: the Tacx Neo Bike speaks every 2 s
-const STEADY = ['bikeData', 'control', 'power', 'csc', 'heart'].map((name) => short(CHANNEL[name])).concat('2a19'); // these change without any button; the last one is the battery
 let finding = null, extras = []; // extras: their notes in the recording, { extra: { side, place, answered, from, to, sources, ids } }
 const deviceName = (id) => ride.devices.find((d) => d.id === id)?.name ?? id;
 ride.on('frame', ({ device, channel, bytes, out }) => { if (finding?.finder && !out && finding.finder.frame(recorder.now(), device.id, channel, bytes)) queueMicrotask(drawFound); }); // later: the same message may be about a known button
@@ -196,7 +194,7 @@ async function find() {
   drawStep(true); drawMoves(); drawLive();
   for (const d of ride.devices) try { await ride.explore(d); } catch (error) { mine.problem = `We cannot listen to all of ${d.name}: ${error.message}`; }
   if (finding !== mine) return;
-  mine.finder = new Finder(STEADY); recorder.note('Press nothing'); drawStep(false);
+  mine.finder = new Finder(); recorder.note('Press nothing'); drawStep(false);
   for (let left = LEARN; left > 0; left--) { $('found').textContent = `Ready in ${left} s`; await new Promise((r) => setTimeout(r, 1000)); if (finding !== mine) return; if (!$('found')) return stopFinding(); }
   mine.finder.listen(); mine.from = recorder.now(); recorder.note('Press an extra button'); tone(880);
   drawStep(false); drawLive();

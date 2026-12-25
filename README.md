@@ -126,7 +126,7 @@ A standalone Cycling Speed and Cadence (CSC) sensor supplies cadence from crank 
 
 The Elite Sterzo Smart and Elite Rizer steer through `steer`, as the buttons and paddles do. They follow [published formats](https://github.com/geromey/pedalconnect/blob/main/devices/smart-trainers.md#steering-accessories) and have not been tried for real yet.
 
-The demo, Smart bikes and Pain Cave show chainring and sprocket positions when a bike or trainer reports them on the [KICKR gear channel](https://github.com/geromey/pedalconnect/blob/main/devices/wahoo-kickr-bike-shift.md#gear). For example, `Chainring 2/2 · Sprocket 3/13` means the second of two chainrings and the third of thirteen sprockets, counting from the easiest. The message gives no tooth counts. In this case `ride.read().gear` returns `{ virtual: false, front: 2, fronts: 2, rear: 3, rears: 13 }`. Virtual gears and devices that send only power, speed or cadence provide no positions.
+The demo, Smart bikes and Pain Cave show chainring and sprocket positions when a bike or trainer reports them on the [KICKR gear channel](https://github.com/geromey/pedalconnect/blob/main/devices/wahoo-kickr-bike-shift.md#gear). For example, `Chainring 2/2 · Sprocket 3/13` means the second of two chainrings and the third of thirteen sprockets, counting from the easiest. The message gives no tooth counts. In this case `ride.read().gear` returns `{ virtual: false, front: 2, fronts: 2, rear: 3, rears: 13 }`. A Tacx Neo Bike sends teeth instead, such as `Chainring 53 teeth · Sprocket 16 teeth`: `gear` is then `{ virtual: false, frontTeeth: 53, rearTeeth: 16 }`. Virtual gears and devices that send only power, speed or cadence provide no positions.
 
 ### Other modules
 

@@ -40,3 +40,13 @@ test('virtual shifting and the configured tooth counts supply no device position
   assert.equal(gearPositions(ride.read().gear), null);
   await during(ride.close());
 });
+
+test('a Tacx Neo Bike says its gear in teeth, and only the wheel that changed when it shifts', async () => {
+  const sim = createSimulator({ choose: () => sim.devices.tacx }), ride = createRide({ storage: null, bluetooth: sim.bluetooth });
+  const device = await during(ride.add()), say = (...bytes) => sim.devices.tacx.channels[short(CHANNEL.tacxGears)].say(bytes);
+  assert(device.kinds.has('gear')); assert.deepEqual(ride.read().gear, { virtual: false, frontTeeth: 44, rearTeeth: 16 });
+  // Recorded on a Tacx Neo Bike Smart: left shift, then the state it repeats, then right shift
+  say(1, 0x35); assert.equal(gearText(ride.read().gear), 'Chainring 53 teeth · Sprocket 16 teeth');
+  say(3, 0x35, 0x10); say(2, 0x12); assert.deepEqual(ride.read().gear, { virtual: false, frontTeeth: 53, rearTeeth: 18 });
+  await during(ride.close());
+});
