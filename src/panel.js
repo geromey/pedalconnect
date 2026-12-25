@@ -1,5 +1,5 @@
 // A ready-made menu: the devices, the resistance and the buttons. A game can use it, or build its own on the same functions.
-import { layoutsOf } from './buttons.js';
+import { inOrder, layoutsOf } from './buttons.js';
 
 const STYLE = `
 .pc-panel { --pc-ink: #16202b; --pc-soft: #56616d; --pc-line: #d5dbe0; --pc-ground: #fff; --pc-accent: #ffd100; color: var(--pc-ink); background: var(--pc-ground); font: inherit; }
@@ -55,7 +55,7 @@ export function createPanel(ride, container) {
       return select;
     };
     maps.replaceChildren(...layouts().map((layout) => {
-      const rows = Object.entries(layout.names).flatMap(([button, name]) => { const id = `${layout.key}.${button}`, label = el('span', {}, name); labels.set(id, label); return [el('div', {}, label), choice(id, 0, name), choice(id, 1, name)]; });
+      const rows = inOrder(layout, layout.names).flatMap(([button, name]) => { const id = `${layout.key}.${button}`, label = el('span', {}, name); labels.set(id, label); return [el('div', {}, label), choice(id, 0, name), choice(id, 1, name)]; });
       const reset = el('button', { type: 'button', textContent: 'Back to the defaults', onclick: () => { for (const button of Object.keys(layout.names)) ride.bind(`${layout.key}.${button}`); drawMaps(); } });
       return el('section', {}, el('h3', {}, layout.title), el('p', {}, layout.about), el('div', { className: 'pc-buttons' }, el('strong', {}, 'Button'), el('strong', {}, 'Press'), el('strong', {}, 'Long press'), ...rows), el('p', {}, reset));
     }));

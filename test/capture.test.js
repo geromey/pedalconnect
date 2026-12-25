@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createRide, Motion } from '../src/index.js';
 import { createSimulator } from '../src/simulator.js';
 import { Recorder, writeCapture, readCapture, decodeCapture, anonymous } from '../src/capture.js';
-import { comparePower, measureSlope, crankTorque, development } from '../src/analysis.js';
+import { comparePower, held, measureSlope, settled, crankTorque, development } from '../src/analysis.js';
 
 async function ready(...names) {
   let pick; const sim = createSimulator({ choose: () => pick }), ride = createRide({ bluetooth: sim.bluetooth, storage: null });
@@ -48,15 +48,28 @@ test('resistance measured from watts, cadence and speed', async () => {
   assert.equal(crankTorque(180, 85).toFixed(1), '20.2'); assert.equal(development(30 / 3.6, 85).toFixed(1), '5.9');
   const { sim, ride } = await ready('trainer'), recorder = new Recorder(ride);
   Object.assign(sim.rider, { holds: 'cadence', cadence: 80 });
-  const flat = { from: recorder.now(), slope: 0 }; await pass(30000); flat.to = recorder.now();
-  ride.setSlope(2); const climb = { from: recorder.now(), slope: 2 }; await pass(30000); climb.to = recorder.now();
-  const { samples } = decodeCapture(recorder.stop()).devices.d1, result = measureSlope(samples, { flat, climb });
-  assert(Math.abs(result.expected - 16.7) < 0.1, `${result.expected}`); assert(Math.abs(result.ratio - 1) < 0.05, `${result.ratio}`);
+  await pass(15000); const flat = { from: recorder.now(), slope: 0 }; await pass(20000); flat.to = recorder.now();
+  ride.setSlope(2); const at = recorder.now(); await pass(15000); const climb = { from: recorder.now(), slope: 2 }; await pass(20000); climb.to = recorder.now();
+  const { samples } = decodeCapture(recorder.stop()).devices.d1, result = measureSlope(samples, { flat, climb, at });
+  assert(Math.abs(result.mass - 85) < 2 && result.range[1] - result.range[0] < 2, `${result.range}`); // the weight the simulator uses
   assert(result.steady && result.delay > 0.5 && result.delay < 4, `${result.delay}`); assert(result.torqueRatio > 1.5);
   assert.match(measureSlope(samples, { flat, climb: { from: 200, to: 230, slope: 2 } }).problem, /Not enough/);
   // a trainer that ignores the slope must be found out
   const deaf = samples.map((s) => ({ ...s, watts: samples[60].watts }));
-  assert(Math.abs(measureSlope(deaf, { flat, climb }).ratio) < 0.05);
+  assert(Math.abs(measureSlope(deaf, { flat, climb }).mass) < 3);
+});
+
+test('the resistance is measured once the speed is steady', () => {
+  // made up: 80 kg, an inertia of 60 kg and little air, as a real Kickr Bike seems to simulate; the rider speeds up for 40 s, then holds
+  const samples = [], at = 0, speed = (t) => 7.4 + 1.6 * Math.min(1, t / 40);
+  for (let t = 0; t < 80; t += 0.25) samples.push({ t, speed: speed(t), cadence: speed(t) * 7, watts: (0.13 * speed(t) ** 2 + 4 + 60 * (t < 40 ? 0.04 : 0)) * speed(t) });
+  const until = (t) => samples.filter((s) => s.t <= t);
+  assert(!settled(until(5), at), 'too soon'); assert(!settled(until(30), at), 'still speeding up'); assert(settled(until(50), at)); assert(!settled(until(50), at, 8), 'not the speed asked for'); assert(!settled([], 0));
+  for (let t = 80; t < 120; t += 0.25) samples.push({ t, speed: 9, cadence: 63, watts: (0.13 * 81 + 4 + 80 * 9.81 * 0.02) * 9 });
+  assert(!held(samples, { from: 10, to: 35 })); assert(held(samples, { from: 50, to: 75 })); assert(!held(samples, { from: 50, to: 75 }, 8));
+  const climb = { from: 95, to: 120, slope: 2 }, sound = measureSlope(samples, { flat: { from: 50, to: 75, slope: 0 }, climb, at: 80 }), hasty = measureSlope(samples, { flat: { from: 10, to: 35, slope: 0 }, climb, at: 80 });
+  assert(sound.steady && Math.abs(sound.mass - 80) < 0.1 && sound.range[1] - sound.range[0] < 5, `${sound.range}`);
+  assert(!hasty.steady && hasty.range[0] <= 80 && hasty.range[1] >= 80 && hasty.range[1] - hasty.range[0] > 10, `${hasty.range}`);
 });
 
 test('watts to speed', () => {

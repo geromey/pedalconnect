@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRide } from '../src/index.js';
 import { createSimulator } from '../src/simulator.js';
-import { layoutsOf, everyButton } from '../src/buttons.js';
+import { LAYOUTS, layoutsOf, everyButton } from '../src/buttons.js';
 
 const memory = (start) => { const kept = new Map(start ? [['pedalconnect', JSON.stringify(start)]] : []); return { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) }; };
 /** A ride with some simulated devices already connected */
@@ -138,6 +138,12 @@ test('every smart bike that can be read: recognised, each button heard, steering
     for (const [id, way] of [[left, -1], [right, 1]]) { sim.press(id, true); await pass(1000); assert.equal(ride.read().steer, way, `${name} ${id}`); sim.press(id, false); assert.equal(ride.read().steer, 0); }
     await during(ride.close());
   }
+});
+
+test('buttons are listed in the same order for both hands, and none is left out', () => {
+  const names = (side) => everyButton(LAYOUTS.find((l) => l.key === 'kickr')).filter((b) => b.side === side).map((b) => b.name.replace(/left|right/i, '').toLowerCase());
+  assert.deepEqual(names('left'), names('right'));
+  for (const { order, names: own, others } of LAYOUTS) if (order) assert.deepEqual(order.map(String).sort(), Object.keys({ ...own, ...others }).sort());
 });
 
 test('a Cycplus T7 is two devices', async () => {

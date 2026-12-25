@@ -10,18 +10,19 @@ export const BUILT_IN = {
 };
 
 /** Devices with buttons. usual: what a button does if the game steers, brakes or shifts. fixed: cannot be changed. free: given to the game's actions, in this order.
- *  others: buttons a game cannot use, only listed for tests; a lever that already changes the bike's own gears is one of them. paddles: it also has two. */
+ *  others: buttons a game cannot use, only listed for tests; a lever that already changes the bike's own gears is one of them. paddles: it also has two.
+ *  order: from the top of the list down, the same for both hands. Needed where buttons are numbers: an object sorts those by itself. */
 const KICKR = { 0: 'Left brake', 6: 'Right brake', 4: 'Left lever, shift up', 3: 'Left lever, shift down', 10: 'Right lever, shift up', 9: 'Right lever, shift down' };
 const PAD = { 'L.up': 'Left, up', 'L.down': 'Left, down', 'L.left': 'Left, left', 'L.right': 'Left, right' }, LETTERS = { 'R.Y': 'Right, Y', 'R.Z': 'Right, Z', 'R.A': 'Right, A', 'R.B': 'Right, B' };
 export const LAYOUTS = [
   {
     key: 'kickr', title: 'Wahoo Kickr Bike', about: 'The levers always brake.',
-    names: { 1: 'Top left, front', 2: 'Top left, rear', 8: 'Top right, front', 7: 'Top right, rear', 5: 'Inner left', 11: 'Inner right' }, others: KICKR,
+    names: { 1: 'Top left, front', 2: 'Top left, rear', 8: 'Top right, front', 7: 'Top right, rear', 5: 'Inner left', 11: 'Inner right' }, others: KICKR, order: [0, 1, 2, 3, 4, 5, 6, 8, 7, 9, 10, 11],
     usual: { 5: 'left', 11: 'right' }, fixed: { 0: 'brake', 6: 'brake' }, free: ['1', '2', '8', '7', '5', '11'],
   },
   {
     key: 'kickrpro', title: 'Wahoo Kickr Bike Pro', about: 'The levers always brake.',
-    names: { 1: 'Left, up', 2: 'Left, down', 12: 'Left, left', 13: 'Left, right', 7: 'Right, Y', 14: 'Right, Z', 15: 'Right, A', 8: 'Right, B', 5: 'Inner left', 11: 'Inner right' }, others: KICKR,
+    names: { 1: 'Left, up', 2: 'Left, down', 12: 'Left, left', 13: 'Left, right', 7: 'Right, Y', 14: 'Right, Z', 15: 'Right, A', 8: 'Right, B', 5: 'Inner left', 11: 'Inner right' }, others: KICKR, order: [0, 1, 2, 12, 13, 3, 4, 5, 6, 7, 14, 15, 8, 9, 10, 11],
     usual: { 5: 'left', 11: 'right' }, fixed: { 0: 'brake', 6: 'brake' }, free: ['15', '8', '7', '14', '1', '2', '12', '13', '5', '11'],
   },
   {
@@ -36,7 +37,7 @@ export const LAYOUTS = [
   {
     key: 'square', title: 'Elite Square', about: 'The levers always brake.',
     names: { 9: 'Left, up', 11: 'Left, down', 8: 'Left, left', 10: 'Left, right', 13: 'Left, X', 12: 'Left, square', 15: 'Left, inner button', 1: 'Left lever, 1', 0: 'Left lever, 2', 25: 'Right, Y', 26: 'Right, Z', 24: 'Right, A', 27: 'Right, B', 29: 'Right, circle', 28: 'Right, triangle', 31: 'Right, inner button', 17: 'Right lever, 1', 16: 'Right lever, 2' },
-    others: { 14: 'Left brake', 30: 'Right brake' },
+    others: { 14: 'Left brake', 30: 'Right brake' }, order: [14, 9, 11, 8, 10, 13, 12, 15, 1, 0, 30, 25, 26, 24, 27, 29, 28, 31, 17, 16],
     usual: { 13: 'left', 29: 'right', 17: 'gearUp', 16: 'gearDown', 1: 'gearUp', 0: 'gearDown' }, fixed: { 14: 'brake', 30: 'brake' },
     free: ['24', '27', '25', '26', '28', '12', '9', '11', '8', '10', '15', '31', '1', '0', '17', '16', '13', '29'],
   },
@@ -68,10 +69,13 @@ export const LAYOUTS = [
 /** The layouts of the devices connected now, each once */
 export const layoutsOf = (devices) => LAYOUTS.filter((l) => devices.some((d) => d.layouts.includes(l.key)));
 
+/** The buttons of `names`, in the order of the layout -> [[button, name]] */
+export const inOrder = ({ order }, names) => (order ? order.filter((button) => button in names).map((button) => [String(button), names[button]]) : Object.entries(names));
+
 export const PADDLES = [['L', -1, 'Left paddle, outwards'], ['L', 1, 'Left paddle, inwards'], ['R', 1, 'Right paddle, outwards'], ['R', -1, 'Right paddle, inwards']];
 /** Every button of a layout, for a test -> [{ id, name, side: 'left', 'right' or '' }]. Paddles are named 'paddle.L.-1'. */
-export function everyButton({ key, names, others = {}, paddles }) {
-  const list = Object.entries({ ...names, ...others }).map(([button, name]) => [`${key}.${button}`, name]);
+export function everyButton(layout) {
+  const { key, names, others = {}, paddles } = layout, list = inOrder(layout, { ...names, ...others }).map(([button, name]) => [`${key}.${button}`, name]);
   if (paddles) list.push(...PADDLES.map(([side, way, name]) => [`paddle.${side}.${way}`, name]));
   return list.map(([id, name]) => ({ id, name, side: key === 'open' ? '' : /left/i.test(name) && !/^right/i.test(name) ? 'left' : 'right' }));
 }

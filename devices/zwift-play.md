@@ -12,3 +12,5 @@ Older format: type `07`, then protobuf fields where 0 means pressed. Field 1: si
 Recorded: `07 08 01 10 01 18 01 20 01 28 01 30 01 38 01 40 c8 01 48 00`, left paddle at +100.
 
 Recent format: type `23`. Field 1: button mask, a bit at 0 means pressed. Field 3, repeated: paddle. The field names come from the [zwiftplay](https://github.com/ajchellew/zwiftplay) project.
+
+Used for real on December 25, 2026, version 0.1.0, older format: every button and both paddles answered.

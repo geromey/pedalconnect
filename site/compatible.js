@@ -4,7 +4,11 @@ import { el } from './src/panel.js';
 import './config.js';
 
 /** Devices someone has used for real with this library, by key: { date: '2026-12-31', version: '0.1.0', what: 'Buttons and steering' }. Nothing else counts as tested. */
-const TESTED = {};
+const TESTED = {
+  'kickr-shift': { date: '2026-12-25', version: '0.1.0', what: 'power, cadence and all 12 buttons. The resistance follows the slope, to be measured again with the new test' },
+  assioma: { date: '2026-12-25', version: '0.1.0', what: 'power and cadence, 1.6% below a Kickr Bike Shift' },
+  play: { date: '2026-12-25', version: '0.1.0', what: 'all buttons and both paddles' },
+};
 
 const buttons = (b) => (b.key === 'sb200' ? 'The actions set in the Stages app' : b.buttons === b.read ? `All ${b.read} buttons` : b.buttons ? `${b.read} of its ${b.buttons} buttons` : `${b.read} buttons`);
 const smart = BIKES.map((b) => {

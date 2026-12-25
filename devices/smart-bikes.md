@@ -1,6 +1,6 @@
 # Smart bikes and their buttons
 
-What we found in December 2026. **None of these bikes has been ridden with PedalConnect.** The list may miss a model: nothing proves it complete. Exercise bikes with a screen (Peloton, Bowflex…) are left out. The data used by the code is in [`src/bikes.js`](../src/bikes.js).
+What we found in December 2026. **Only the Kickr Bike Shift has been ridden with PedalConnect.** The list may miss a model: nothing proves it complete. Exercise bikes with a screen (Peloton, Bowflex…) are left out. The data used by the code is in [`src/bikes.js`](../src/bikes.js).
 
 | Bike | Buttons, brakes included | Readable | Steers with | Reading based on |
 |---|---|---|---|---|

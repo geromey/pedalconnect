@@ -4,7 +4,7 @@ import { PADDLES, everyButton, layoutsOf } from './src/buttons.js';
 import { createSimulator } from './src/simulator.js';
 import { about, el } from './src/panel.js';
 import { Recorder, writeCapture, readCapture, decodeCapture, anonymous } from './src/capture.js';
-import { comparePower, measureSlope } from './src/analysis.js';
+import { comparePower, held, measureSlope, settled } from './src/analysis.js';
 import { Sender } from './send.js';
 import './config.js';
 
@@ -12,11 +12,12 @@ const $ = (id) => document.getElementById(id), COLORS = ['#1c63c9', '#d9481c'];
 const ride = createRide({ storage: null, controls: ['brake'] }); // no player settings here: 2% must mean 2%
 const one = (n) => (Number.isFinite(n) ? n.toFixed(1) : '–'), whole = (n) => (Number.isFinite(n) ? String(Math.round(n)) : '–');
 const button = (text, onclick, more = {}) => el('button', { type: 'button', className: 'button', textContent: text, onclick, ...more });
-const form = { mass: '85', model: '', firmware: '', remarks: '' }, results = {};
+const form = { model: '', firmware: '', remarks: '' }, results = {};
 let recorder = null, sim = null, simulated = false, running = null, agreed = null, at = 'start';
 
 const powered = () => ride.devices.filter((d) => d.kinds.has('trainer') || d.kinds.has('power'));
 const samplesOf = (d) => decodeCapture(recorder.capture()).devices[d.id]?.samples ?? [];
+const slopeSource = () => ride.devices.find((d) => d.controllable);
 const average = (list, key) => list.reduce((sum, s) => sum + (s[key] ?? 0), 0) / list.length;
 
 // --- Sending ---
@@ -52,18 +53,17 @@ const TESTS = {
     },
   },
   slope: {
-    name: 'Resistance', what: 'We ride on the flat, then at 2%, and measure what changed. Keep the same gear and the same cadence throughout.',
+    name: 'Resistance', what: 'We ride on the flat, then at 2%, and measure what changed. Your trainer never says which weight it simulates: this finds it. Choose an easy gear and keep it throughout.',
     why: () => (ride.controllable ? '' : 'Needs a trainer that accepts a slope'),
-    fields: () => [field('mass', 'Weight of rider and bike, as set in the trainer (kg)', { inputMode: 'decimal' })],
-    ready: () => { const kg = Number(form.mass.replace(',', '.')); return kg >= 30 && kg <= 250 ? '' : 'Enter a weight between 30 and 250 kg.'; },
-    phases: [['Flat', 'Flat road. Hold a steady cadence', 45, 0], ['2%', '2% slope. Same gear, same cadence', 45, 2]],
+    lasts: 'It lasts one to three minutes: each step waits until your speed is steady, then measures.',
+    phases: [['Flat', 'Flat road. Hold a steady cadence', 25, 0], ['2%', '2% slope. Same gear, same cadence', 25, 2]],
     judge([flat, climb]) {
-      const mass = Number(form.mass.replace(',', '.')), m = measureSlope(samplesOf(ride.devices.find((d) => d.controllable)), { flat, climb, mass });
+      const m = measureSlope(samplesOf(slopeSource()), { flat, climb, at: climb.at });
       if (m.problem) return { good: false, verdict: m.problem };
-      const good = m.steady && m.ratio > 0.7 && m.ratio < 1.3;
-      return { good, data: { mass, ...m }, verdict: !m.steady ? 'Your speed changed too much for a sound result.' : good ? 'The resistance follows the slope.' : m.ratio < 0.2 ? 'The slope was barely felt, or not at all.' : 'The resistance changed, but not by the amount expected.',
+      const barely = m.mass < 15, likely = m.mass >= 40 && m.mass <= 150, good = m.steady && likely, [least, most] = m.range.map(whole);
+      return { good, data: m, verdict: !m.steady ? 'Your pace changed too much for a sound result.' : barely ? 'The slope was barely felt, or not at all.' : good ? `The resistance follows the slope. Your trainer simulates about ${whole(m.mass)} kg, rider and bike together.` : 'The resistance changed, but not as any real weight would.',
         table: [['', 'Flat', '2%'], ['Power, W', whole(m.flat.watts), whole(m.climb.watts)], ['Cadence, rpm', whole(m.flat.cadence), whole(m.climb.cadence)], ['Speed, km/h', one(m.flat.speed * 3.6), one(m.climb.speed * 3.6)], ['Torque at the crank, N·m', one(m.flat.torque), one(m.climb.torque)], ['Force at the wheel, N', one(m.flat.force), one(m.climb.force)]],
-        notes: [`The force changed by ${one(m.felt)} N. A real 2% road would add ${one(m.expected)} N.`, m.delay === null ? '' : `It took ${one(m.delay)} s, including the time the library takes to change the slope gradually.`, good ? '' : 'A gear change, an uneven pace, or another weight set in the trainer can explain it.', 'If the trainer works its speed out from the slope instead of measuring a wheel, the force only proves that the command was understood. The torque does not have this limit.'] };
+        notes: [good ? least === most ? '' : `This weight is between ${least} and ${most} kg: we do not know how much air and inertia your trainer simulates.` : m.steady ? 'A gear change can explain it.' : 'Try again in an easier gear, and come back to the same cadence once the slope starts.', `The force changed by ${one(m.felt)} N.`, m.delay === null ? '' : `It took ${one(m.delay)} s, including the time the library takes to change the slope gradually.`, 'If the trainer works its speed out from the slope instead of measuring a wheel, the force only proves that the command was understood. The torque does not have this limit.'] };
     },
   },
 };
@@ -78,12 +78,15 @@ function show({ verdict, table, notes = [] }) {
 }
 const field = (key, label, more = {}) => el('label', {}, label, el('input', { value: form[key], ...more, oninput: (e) => { form[key] = e.target.value; } }));
 
+/** Scrolls only if it is not on screen already */
+const reveal = (node) => node?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
 let sound; // a rider does not watch the screen: a tone marks each change
 function tone(pitch) { try { sound ??= new AudioContext(); const o = sound.createOscillator(), g = sound.createGain(), t = sound.currentTime; o.frequency.value = pitch; g.gain.setValueAtTime(0.15, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.35); o.connect(g).connect(sound.destination); o.start(); o.stop(t + 0.35); } catch {} }
 
+const LONGEST = 60; // seconds to wait for a steady speed, before measuring anyway
 async function run(key) {
   const test = TESTS[key], times = [], mine = running = { key, phase: 0, stopped: false };
-  draw();
+  draw(); reveal(document.querySelector('.now-do'));
   let lock; try { lock = await navigator.wakeLock?.request('screen'); } catch {} // the screen may go dark: not serious
   try {
     for (const [i, [name, order, seconds, slope]] of test.phases.entries()) {
@@ -91,13 +94,24 @@ async function run(key) {
       if (sim && slope !== undefined) { sim.rider.holds = 'cadence'; sim.rider.cadence = +$('simCadence').value; }
       recorder.note(order, { step: `${i + 1} of ${test.phases.length}`, ...(slope === undefined ? {} : { slope }) });
       tone(880); drawStep(false);
-      const from = recorder.now(), end = performance.now() + seconds * 1000, next = test.phases[i + 1]; let shown = null;
-      for (let left; (left = Math.ceil((end - performance.now()) / 1000)) > 0;) {
-        if (mine.stopped) throw null;
-        if (left !== shown) { shown = left; $('count').textContent = left; $('next').textContent = left <= 5 ? (next ? `Next, in ${left} s: ${next[1]}` : 'Almost done') : ''; if (left <= 3) tone(440); }
-        await new Promise((r) => setTimeout(r, 100));
-      }
-      times.push({ name, from, to: recorder.now(), slope });
+      const at = recorder.now(), next = test.phases[i + 1], goal = times[0], onSlope = slope !== undefined, late = () => recorder.now() - at >= LONGEST;
+      let from, to, tries = 0;
+      do { // a slope is measured at a steady speed, the same on every step: otherwise the air and the inertia hide it
+        if (onSlope) {
+          $('count').textContent = goal ? `${whole(goal.cadence)} rpm` : '…'; $('next').textContent = goal ? 'Come back to this cadence. We measure once it is steady.' : 'We measure once your speed is steady.';
+          while (!settled(samplesOf(slopeSource()), at, goal?.speed) && !late()) { if (mine.stopped) throw null; await new Promise((r) => setTimeout(r, 500)); }
+          recorder.note('Measuring'); tone(660); tries++;
+        }
+        from = recorder.now(); const end = performance.now() + seconds * 1000; let shown = null;
+        for (let left; (left = Math.ceil((end - performance.now()) / 1000)) > 0;) {
+          if (mine.stopped) throw null;
+          if (left !== shown) { shown = left; $('count').textContent = left; $('next').textContent = left <= 5 ? (next ? `Next, in ${left} s: ${next[1]}` : 'Almost done') : !onSlope ? '' : tries > 1 ? 'Your speed changed: we measure again. Change nothing.' : 'Measuring. Change nothing.'; if (left <= 3) tone(440); }
+          await new Promise((r) => setTimeout(r, 100));
+        }
+        to = recorder.now();
+      } while (onSlope && !late() && !held(samplesOf(slopeSource()), { from, to }, goal?.speed));
+      const list = onSlope ? samplesOf(slopeSource()).filter((s) => s.t >= from && s.t <= to && s.cadence > 0) : [];
+      times.push({ name, at, from, to, slope, ...(list.length ? { cadence: average(list, 'cadence'), speed: average(list, 'speed') } : {}) });
     }
     results[key] = test.judge(times); recorder.note(`Result: ${test.name}`, { verdict: results[key].verdict, result: results[key].data }); tone(1320);
   } catch (error) {
@@ -111,7 +125,7 @@ function drawTest(key) {
   const test = TESTS[key], result = results[key], phases = (now) => el('ol', { className: 'phases' }, ...test.phases.map(([name, order, seconds], i) => el('li', { className: i === now ? 'now' : i < now ? 'ok' : '' }, el('strong', {}, i < now ? `✓ ${name}` : name), el('small', {}, i === now ? 'Now' : i < now ? 'Done' : `${order}, ${seconds} s`))));
   if (running) return [el('div', { className: 'now-do' }, el('strong', { ariaLive: 'assertive' }, test.phases[running.phase][1]), el('div', { className: 'count', id: 'count' }), el('p', { id: 'next' })), phases(running.phase), chart()];
   if (result) return show(result);
-  return [el('p', {}, test.what), phases(-1), el('p', {}, `It lasts ${whole(test.phases.reduce((s, p) => s + p[2], 0))} seconds. A tone marks each change, so you can keep your eyes on the road.`), ...(test.fields?.() ?? []), el('p', { id: 'problem', role: 'alert' })];
+  return [el('p', {}, test.what), phases(-1), el('p', {}, `${test.lasts ?? `It lasts ${whole(test.phases.reduce((s, p) => s + p[2], 0))} seconds.`} A tone marks each change, so you can keep your eyes on the road.`), ...(test.fields?.() ?? []), el('p', { id: 'problem', role: 'alert' })];
 }
 const begin = (key) => { const problem = TESTS[key].ready?.(); if (problem) { $('problem').textContent = problem; return; } delete results[key]; run(key); };
 
@@ -122,12 +136,17 @@ function fillBoard() {
   board.now = board.list.find((q) => q === board.now && q.state === 'todo') ?? board.list.find((q) => q.state === 'todo') ?? null;
 }
 const nameOf = (id) => board.list.find((q) => q.id === id)?.name ?? `an unknown button (${id})`;
-function choose(q) { board.now = q; board.heard = ''; if (q) { q.state = 'todo'; q.got = null; recorder.note(`Press: ${q.name}`, { button: q.id }); } else { finishBoard(); draw(); return; } drawStep(false); }
+function choose(q) { board.now = q; board.heard = ''; if (q) { q.state = 'todo'; q.got = null; recorder.note(`Press: ${q.name}`, { button: q.id }); } else { finishBoard(); draw(); scrollTo({ top: 0 }); return; } drawStep(false); showAsked(); }
 const nextButton = () => { const { list, now } = board, i = list.indexOf(now); choose([...list.slice(i + 1), ...list.slice(0, i + 1)].find((q) => q.state === 'todo') ?? null); };
+/** Brings the button asked for back on screen, under the banner that names it: a rider cannot reach the mouse. */
+function showAsked() {
+  const row = document.querySelector('.boards .now'), banner = document.querySelector('.ask'); if (!row || !banner) return;
+  row.style.scrollMarginTop = `${banner.offsetHeight + 16}px`; reveal(row);
+}
 function heard(id) {
   if (at !== 'buttons' || !board.now) return;
   if (id === board.now.id) { board.now.state = 'ok'; tone(1320); nextButton(); return; }
-  board.heard = id; tone(330); drawStep(false);
+  board.heard = id; tone(330); drawStep(false); showAsked();
 }
 function finishBoard() {
   const { list } = board, ok = list.filter((q) => q.state === 'ok').length, tried = list.filter((q) => q.state !== 'todo').length;
@@ -143,7 +162,7 @@ function drawButtons() {
   const says = { todo: '', ok: 'Works', bad: 'Problem' }, marks = { todo: '', ok: '✓', bad: '!' };
   const row = (q) => { const li = el('li', { className: [q.state, q === now ? 'now' : ''].join(' ') }, el('button', { type: 'button', onclick: () => choose(q) }, el('span', { className: 'mark' }, marks[q.state]), q.name, el('small', {}, q === now ? 'Press it now' : q.got ? `Showed: ${nameOf(q.got)}` : says[q.state]))); li.dataset.button = q.id; return li; };
   return [
-    el('p', {}, now ? 'Press the yellow button on your device. It is ticked by itself, then the next one turns yellow.' : results.buttons?.verdict ?? ''),
+    el('p', { className: now ? '' : 'verdict' }, now ? 'Press the yellow button on your device. It is ticked by itself, then the next one turns yellow.' : results.buttons?.verdict ?? ''),
     now ? el('div', { className: 'ask' }, el('div', {}, el('strong', { role: 'status' }, now.name), el('p', {}, board.heard ? `We received: ${nameOf(board.heard)}. If you pressed the wrong one, just press again.` : `${done} of ${list.length} done`)),
       el('div', { className: 'row' }, ...(board.heard ? [button(`I did press “${now.name}”`, () => { Object.assign(now, { state: 'bad', got: board.heard }); nextButton(); })] : []), button('It does not answer', () => { now.state = 'bad'; nextButton(); }))) : el('div', { className: 'row' }, button('Test the buttons again', () => { for (const q of list) q.state = 'todo', q.got = null; delete results.buttons; choose(list[0]); })),
     el('div', { className: 'boards' }, ...groups.map((g) => el('div', {}, el('h3', {}, g), el('ul', {}, ...list.filter((q) => q.group === g).map(row))))),
@@ -163,7 +182,7 @@ const possible = () => STEPS.filter((s) => !s.why()), step = () => STEPS.find((s
 function go(key) {
   if (at === 'buttons' && key !== 'buttons' && !results.buttons) finishBoard();
   at = key; if (key === 'buttons') { fillBoard(); if (board.now) recorder.note(`Press: ${board.now.name}`, { button: board.now.id }); }
-  draw(true); scrollTo({ top: 0 });
+  draw(true); scrollTo({ top: 0, behavior: 'instant' }); if (key === 'buttons') showAsked();
 }
 
 function drawStart() {
@@ -241,17 +260,18 @@ function draw(focus = false) {
   drawMoves(); drawSending(); drawLive();
 }
 const cells = new Map();
+function fillLive() {
+  const now = performance.now();
+  for (const [d, b] of cells) { const r = d.reader, live = now - r.pedalledAt < 4000; b.textContent = d.kinds.has('trainer') || d.kinds.has('power') ? (live ? `${whole(r.watts)} W, ${whole(r.cadence)} rpm` : '–') : d.kinds.has('heart') ? `${r.heartRate ?? '–'} bpm` : 'Ready'; }
+}
 function drawLive() {
   cells.clear(); $('live').hidden = !ride.devices.length || at === 'start';
   $('live').replaceChildren(...ride.devices.map((d) => { const b = el('b', {}, '–'); cells.set(d, b); return el('div', {}, b, el('small', {}, d.connected ? d.name : `${d.name}: lost, trying again…`)); }));
   $('simulated').hidden = !sim || !ride.devices.some((d) => Object.values(sim.devices).includes(d.bluetooth)); $('simPress').hidden = at !== 'buttons' || !board.now;
+  fillLive(); // at once: filled later, it would push the page down
 }
 ride.on('change', () => draw());
-setInterval(() => {
-  const now = performance.now();
-  for (const [d, b] of cells) { const r = d.reader, live = now - r.pedalledAt < 4000; b.textContent = d.kinds.has('trainer') || d.kinds.has('power') ? (live ? `${whole(r.watts)} W, ${whole(r.cadence)} rpm` : '–') : d.kinds.has('heart') ? `${r.heartRate ?? '–'} bpm` : 'Ready'; }
-  if ($('chart')) drawChart();
-}, 250);
+setInterval(() => { fillLive(); if ($('chart')) drawChart(); }, 250);
 
 const pedal = () => { if (sim) Object.assign(sim.rider, { watts: +$('simWatts').value, cadence: +$('simCadence').value }); };
 $('simWatts').oninput = $('simCadence').oninput = pedal;

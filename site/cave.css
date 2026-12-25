@@ -7,7 +7,7 @@
 #steps [aria-current] { background: var(--yellow); color: var(--ink); } #steps [aria-current] .mark { border-color: var(--ink); background: var(--ground); } #steps [aria-current] small { color: var(--ink); }
 .ok .mark { background: var(--ink); border-color: var(--ink); color: #fff; } #steps .ok [aria-current] .mark { background: var(--ink); }
 #sending { font-size: .95rem; color: var(--soft); min-height: 3em; }
-#live { display: flex; flex-wrap: wrap; gap: .5rem 2.5rem; padding-bottom: 1rem; margin-bottom: 1.5rem; border-bottom: 1px solid var(--line); } #live b { font: 700 1.5rem/1.1 var(--sign); font-variant-numeric: tabular-nums; } #live small { display: block; color: var(--soft); }
+#live { display: flex; flex-wrap: wrap; gap: .5rem 2.5rem; padding-bottom: 1rem; margin-bottom: 1.5rem; border-bottom: 1px solid var(--line); } #live b { display: block; min-width: 10rem; font: 700 1.5rem/1.1 var(--sign); font-variant-numeric: tabular-nums; } #live small { display: block; color: var(--soft); }
 #step { min-height: 20rem; } #step > p:first-of-type { font-size: 1.15rem; }
 .moves { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--line); } .moves .main { margin-left: auto; font-size: 1.2rem; padding: .95rem 1.8rem; }
 .dock { margin-top: 2.5rem; }
@@ -20,9 +20,10 @@
 
 /* Every button at once */
 .boards { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem 2.5rem; margin-top: 1.25rem; } .boards h3 { margin-bottom: .5rem; } .boards ul { list-style: none; margin: 0; padding: 0; }
-.boards button { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 1.9rem 1fr auto; gap: .8rem; align-items: center; min-height: 3.2rem; padding: .3rem .7rem; border: 2px solid transparent; border-radius: 4px; cursor: pointer; } .boards button:focus-visible { outline: 3px solid var(--blue); } .boards li + li { border-top: 1px solid var(--line); }
+.boards button { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 1.9rem 1fr auto; gap: .8rem; align-items: center; min-height: 3.2rem; padding: .3rem .7rem; border: 2px solid transparent; border-radius: 4px; cursor: pointer; } .boards button:focus-visible { outline: 3px solid var(--blue); } .boards li { scroll-margin-bottom: 1rem; } .boards li + li { border-top: 1px solid var(--line); }
 .boards .now button { background: var(--yellow); border-color: var(--ink); font-weight: 600; } .boards .now .mark { border-color: var(--ink); background: var(--ground); } .boards .down .mark { background: var(--blue); border-color: var(--blue); } .boards .bad .mark { border-color: var(--red); color: var(--red); } .boards small { color: var(--soft); } .boards .now small { color: var(--ink); }
-.ask { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem 2rem; align-items: center; background: var(--mist); border-radius: 4px; padding: 1rem 1.25rem; margin-top: 1.25rem; } .ask strong { font: 700 1.8rem/1.1 var(--sign); display: block; } .ask p { margin: .2rem 0 0; }
+/* Always on screen: the rider reads it from the saddle, and cannot scroll */
+.ask { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem 2rem; align-items: center; background: var(--yellow); border: 2px solid var(--ink); border-radius: 4px; padding: .8rem 1.25rem; margin-top: 1.25rem; } .ask strong { font: 700 clamp(2rem, 5vw, 3.2rem)/1.05 var(--sign); display: block; } .ask p { margin: .2rem 0 0; }
 
 .chart { position: relative; } .chart canvas { width: 100%; height: 11rem; display: block; } .legend { display: flex; flex-wrap: wrap; gap: .3rem 1.4rem; margin: 1.5rem 0 .5rem; } .legend span::before { content: ''; display: inline-block; width: 1.1rem; height: 3px; margin-right: .5rem; vertical-align: middle; background: var(--c); }
 .tip { position: absolute; top: 0; pointer-events: none; background: var(--ink); color: #fff; border-radius: 4px; padding: .35rem .6rem; font-size: .9rem; white-space: pre; }

@@ -54,7 +54,7 @@ function drawCount() { const all = listed(); $('count').textContent = `${all.fil
 function set(id, on) {
   if (on === down.has(id)) return;
   down[on ? 'add' : 'delete'](id);
-  if (on) { if (!listed().some((b) => b.id === id)) { extra.set(id, { id, name: id, side: 'new' }); drawKeys(); } heard.add(id); drawCount(); }
+  if (on) { if (!listed().some((b) => b.id === id)) { extra.set(id, { id, name: id, side: 'new' }); drawKeys(); } heard.add(id); drawCount(); if (!simulated()) keys.get(id)?.scrollIntoView({ block: 'nearest' }); } // a rider cannot scroll
   paint(id);
 }
 function forget() { heard.clear(); extra.clear(); shown = null; drawKeys(); drawCount(); }
@@ -67,7 +67,7 @@ function draw() {
   $('message').textContent = ride.adding ? 'Pick your bike in the browser’s list…' : ride.message || (devices.length ? '' : ride.supported ? 'Wake your bike up, and close Zwift and the maker’s app: many bikes accept only one connection.' : 'This browser cannot use Bluetooth. Use Chrome or Edge on a computer or an Android phone.');
   $('devices').replaceChildren(...devices.map(deviceRow));
   if (!devices.length) { heard.clear(); extra.clear(); down.clear(); frames.length = 0; }
-  $('test').hidden = !layouts.length; $('raw').hidden = !devices.length; drawKeys(); drawCount();
+  const appears = $('test').hidden && layouts.length; $('test').hidden = !layouts.length; $('raw').hidden = !devices.length; drawKeys(); drawCount(); if (appears) $('test').scrollIntoView();
   for (const row of $('list').children) row.classList.toggle('mine', devices.some((d) => d.bike?.key === row.dataset.key));
 }
 

@@ -8,4 +8,10 @@ Smart bikes: a list of 15 models, recognised by name or by service, or chosen by
 
 A page of what is tested on a real device, what should work and what is missing, `/compatible.html`.
 
-Tested: unit tests with simulated devices and recorded frames; the site in Chrome on Linux with simulated devices; button frames of a Stages SB20 published by its owner, replayed. Not tested: any real device, Windows, macOS, Android.
+The resistance test waits for a steady speed, asks for the same cadence on both steps, and finds the weight the trainer simulates instead of asking for it.
+
+The buttons of the Kickr Bikes and of the Elite Square are listed in the same order for both hands.
+
+The button asked for stays on screen in the Pain Cave: the rider no longer has to scroll.
+
+Tested: unit tests with simulated devices and recorded frames; the site in Chrome on Linux with simulated devices; button frames of a Stages SB20 published by its owner, replayed. In the Pain Cave with Chrome on Windows, December 25, 2026: a Kickr Bike Shift (power, cadence, 12 buttons), Favero Assioma pedals, and Zwift Play controllers with the older firmware. The resistance of the Kickr followed the slope; the test of the resistance was then rewritten, and its new version has not been ridden yet. Not tested: any other real device, a game on a real device, macOS, Android.
