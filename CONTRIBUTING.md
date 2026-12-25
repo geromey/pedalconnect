@@ -7,6 +7,7 @@ The most useful contribution is a capture of a device that is not listed as ridd
 1. Close Zwift and the maker's app. Wake the device up.
 2. Open [pedalconnect.org/cave.html](https://pedalconnect.org/cave.html) in Chrome or Edge.
 3. Follow the steps. If your device is not in the list, click **My device is not in the list**.
+   Does it have a button that is not listed? Click **Add an extra button** on the Buttons step. To test nothing but the buttons, open [cave.html#buttons](https://pedalconnect.org/cave.html#buttons).
 4. On the last step, fill in the model. For an unknown device, add a note before each action: "left button", "100 W on the display".
 5. Check the content with **Read it here**, then click **Send my results**. That is enough: the recording reaches the project and is not public.
 

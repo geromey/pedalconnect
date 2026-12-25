@@ -90,7 +90,7 @@ export const readSquareButtons = (view) => bitsOf(view.getUint32(3));
 /** Elite Sterzo Smart and Rizer, 347b0030 -> degrees, to the right if positive, or null if it makes no sense. */
 export function readAngle(view) { const angle = view.getFloat32(0, true); return Math.abs(angle) <= 180 ? angle : null; }
 
-/** Tacx Neo Bike, fe031004 -> [[button, pressed]]. The first byte says which buttons follow, then one byte each: its top bit is set while pressed. */
+/** Tacx Neo Bike, fe031004 -> [[button, pressed]]. The first byte says which buttons follow, then one byte each: its top bit is set while pressed, the others count the presses. */
 export function readTacxButtons(view) {
   let i = 1;
   return ['left', 'right'].filter((_, bit) => view.getUint8(0) & (1 << bit)).map((name) => [name, !!(view.getUint8(i++) & 0x80)]);

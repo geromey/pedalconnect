@@ -2,6 +2,14 @@
 
 ## Not on npm yet
 
+The Pain Cave can test only the buttons: tick the box at the start, or open `cave.html#buttons`. It can also add a button that is not listed. It listens to every channel for 6 s while nothing is pressed, then notices the messages that differ, and the rider says where the button is. A button that sends nothing can be noted too. All of it is kept in the recording, and `npm run captures` lists these buttons with their bytes.
+
+`ride.explore(device)` listens to every channel of a device already connected, without choosing it again.
+
+Tested on December 25, 2026: automated tests, and Chrome on Linux with simulated devices. The detection was also replayed on the recordings of a Tacx Neo Bike Smart, a Kickr Bike Shift and Zwift Play controllers, to count false alarms. It has not found a button on a real bike yet.
+
+A Tacx Neo Bike Smart (T8000) was ridden with version 0.1.0 in the Pain Cave, with Chrome on Android: power, cadence and its two inner buttons work. The resistance was not measured, and its other buttons are still unknown.
+
 The menu of `createPanel()` now starts with the game's actions. The player adds a button by pressing it on the device; holding it sets a long press. Below, every button of the device is listed, including the reserved ones: brakes, paddles, and the levers that shift a bike's own gears. `examples/settings.html` shows it with simulated devices.
 
 The default buttons change. Common actions (`jump`, `bell`, `view`, `map`, `lookUp`, `lookDown`) have the same place in every game, taken from WattHattan for the Kickr Bike Shift and Zwift Play, and chosen by analogy for the others. Long presses go to the least important actions first, so that a jump is not delayed. `ride.unplaced` names the actions left without a button. Choices the player already made are kept, except on reserved buttons.

@@ -6,7 +6,7 @@ import { BIKES, bikeOf, findBike, layoutOf } from './bikes.js';
 
 const NAMES = [...new Set(['KICKR', 'Zwift Play', 'STERZO', 'Sterzo', 'RIZER', 'Rizer', ...BIKES.flatMap((bike) => bike.names)])]; // devices that may not announce a standard service
 const FILTERS = [...[SERVICE.trainer, SERVICE.power, SERVICE.csc, SERVICE.heart, SERVICE.open].map((id) => ({ services: [id] })), ...NAMES.map((namePrefix) => ({ namePrefix }))];
-// Only asked for when exploring an unknown device: battery, Tacx
+// Only listened to when exploring a device: battery, Tacx. Asked for every time, since a page cannot ask later without choosing the device again
 const OTHERS = [0x180f, '6e40fec1-b5a3-f393-e0a9-e50e24dcca9e'];
 // Services that only serve for buttons, looked for on every device
 const BUTTONS = { wahoo: CHANNEL.wahooButtons, stages: CHANNEL.stagesButtons, elite: CHANNEL.eliteButtons, tacx: CHANNEL.tacxButtons, open: CHANNEL.openButtons };
@@ -44,7 +44,7 @@ export class Devices {
     this.adding = true; this.message = ''; this.on.changed();
     let device = null;
     try {
-      const optionalServices = [...Object.values(SERVICE), ...(explore ? [...OTHERS, ...services] : [])];
+      const optionalServices = [...Object.values(SERVICE), ...OTHERS, ...services];
       const chosen = await bluetooth.requestDevice(explore ? { acceptAllDevices: true, optionalServices } : { filters: FILTERS, optionalServices });
       if (this.list.some((d) => d.bluetooth === chosen)) throw Object.assign(new Error(`${chosen.name || 'This device'} is already connected.`), { friendly: true });
       device = new Device(chosen, `d${++this.count}`);
@@ -143,7 +143,7 @@ export class Devices {
     // Other devices have these two services for something else: a trainer with virtual gears has the first, and greeting it could change how it works
     if (!device.kinds.size || device.bike?.speaks.zwift) for (const id of [SERVICE.zwift, SERVICE.zwiftOld]) if (await buttons('zwift', id, (s) => this.greet(s, listen))) break;
     if (device.bike?.speaks.serial) await buttons('serial', SERVICE.serial, (s) => listen(s, CHANNEL.serial));
-    if (device.explore) await this.explore(device, server);
+    if (device.explore) await this.listenToAll(device, server);
     if (!device.kinds.size && !device.explore) throw Object.assign(new Error(`${device.name} sends nothing that PedalConnect understands yet.`), { friendly: true });
     if (!gatt.connected) throw new Error('The device went away.');
     device.connected = true;
@@ -176,8 +176,16 @@ export class Devices {
     await write(2, 2);
   }
 
+  /** From now on, also listens to the channels of a connected device that the library does not read. */
+  async explore(device) {
+    if (device.explore) return;
+    if (!device.connected) throw new Error(`${device.name} is not connected.`);
+    await this.listenToAll(device, await device.bluetooth.gatt.connect()); // already connected: gives its server
+    device.explore = true; // and again after a dropout
+  }
+
   /** Listens to every other channel too, only to record it. Writes nothing. */
-  async explore(device, server) {
+  async listenToAll(device, server) {
     device.services = {};
     for (const service of await server.getPrimaryServices()) {
       const channels = device.services[short(service.uuid)] = {};
@@ -185,7 +193,10 @@ export class Devices {
         const can = channel.properties, name = short(channel.uuid);
         channels[name] = ['read', 'write', 'writeWithoutResponse', 'notify', 'indicate'].filter((p) => can[p]);
         if (device.listening?.has(name) || !(can.notify || can.indicate)) continue;
-        channel.addEventListener('characteristicvaluechanged', ({ target: { value } }) => this.on.frame({ device, channel: name, bytes: bytesOf(value) }));
+        if ((device.explored ??= new Map()).get(name) !== channel) { // as in open(): the same object can come back after a dropout
+          device.explored.set(name, channel);
+          channel.addEventListener('characteristicvaluechanged', ({ target: { value } }) => this.on.frame({ device, channel: name, bytes: bytesOf(value) }));
+        }
         try { await channel.startNotifications(); } catch (error) { device.notes.push(`${name}: ${error.message}`); }
       }
     }

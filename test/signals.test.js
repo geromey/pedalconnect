@@ -95,6 +95,8 @@ test('Stages SB20, two buttons at once', () => {
 test('buttons read from published descriptions, never recorded', () => {
   const after = (reader, channel, hex) => { reader.read(channel, view(hex), 0); return [...reader.down]; };
   const square = new Reader(); assert.deepEqual(after(square, CHANNEL.eliteButtons, '12 34 56 20 00 20 00 20 c3 21 e0'), ['square.13', 'square.29']); assert.deepEqual(after(square, CHANNEL.eliteButtons, '12 34 56 80 00 00 00'), ['square.31']);
+  const neo = new Reader(); // recorded on a Tacx Neo Bike Smart
+  for (const [bytes, down] of [['03 00 00', []], ['01 81', ['tacx.left']], ['01 01', []], ['01 82', ['tacx.left']], ['01 02', []], ['03 02 00', []], ['02 81', ['tacx.right']], ['02 01', []], ['03 02 01', []]]) assert.deepEqual(after(neo, CHANNEL.tacxButtons, bytes), down);
   const tacx = new Reader(); assert.deepEqual(after(tacx, CHANNEL.tacxButtons, '03 00 80'), ['tacx.right']); assert.deepEqual(after(tacx, CHANNEL.tacxButtons, '02 00'), []); assert.deepEqual(after(tacx, CHANNEL.tacxButtons, '01 80'), ['tacx.left']);
   const t7 = new Reader(); assert.deepEqual(after(t7, CHANNEL.serial, 'aa 01 88 33'), ['t7.R.3']); assert.deepEqual(after(t7, CHANNEL.serial, 'aa 01 80 00'), ['t7.R.3'], 'wrong sum'); assert.deepEqual(after(t7, CHANNEL.serial, 'aa 01 80 2b'), []);
   const open = new Reader(); assert.deepEqual(after(open, CHANNEL.openButtons, '01 18 01 1a 33'), ['open.24', 'open.26']); assert.equal(open.brake, 0.5);

@@ -59,6 +59,8 @@ export class Ride {
   /** Call it from a click. { explore: true } accepts any device and listens to all of it. */
   add({ bluetooth = this.bluetooth, ...options } = {}) { return this.hub.add(bluetooth, options); }
   remove(device) { return this.hub.remove(device); }
+  /** Listens to all of a device already connected, as add({ explore: true }) does: its 'frame' events then have the channels the library does not read. */
+  explore(device) { return this.hub.explore(device); }
   /** The rider says which bike it is: a key of BIKES, or null. Only needed if `device.bike` is wrong or null. */
   choose(device, key) { return this.hub.choose(device, key); }
   /** Flat road, then lets every device go. */

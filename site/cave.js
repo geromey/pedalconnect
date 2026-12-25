@@ -5,6 +5,8 @@ import { createSimulator } from './src/simulator.js';
 import { about, el } from './src/panel.js';
 import { Recorder, writeCapture, decodeCapture, anonymous } from './src/capture.js';
 import { comparePower, held, measureSlope, settled } from './src/analysis.js';
+import { CHANNEL, short } from './src/signals.js';
+import { Finder } from './finder.js';
 import { Sender } from './send.js';
 import { gearText } from './gear.js';
 import './config.js';
@@ -16,6 +18,7 @@ const button = (text, onclick, more = {}) => el('button', { type: 'button', clas
 const form = { model: '', firmware: '', remarks: '' }, results = {};
 let email = ''; // Only in memory. Never part of the recording.
 let recorder = null, sim = null, simulated = false, running = null, agreed = null, at = 'start';
+let only = location.hash === '#buttons'; // only the buttons: cave.html#buttons
 
 const powered = () => ride.devices.filter((d) => d.kinds.has('trainer') || d.kinds.has('power'));
 const samplesOf = (d) => decodeCapture(recorder.capture()).devices[d.id]?.samples ?? [];
@@ -146,14 +149,15 @@ function showAsked() {
   row.style.scrollMarginTop = `${banner.offsetHeight + 16}px`; reveal(row);
 }
 function heard(id) {
-  if (at !== 'buttons' || !board.now) return;
+  if (at !== 'buttons' || !board.now || finding) return;
   if (id === board.now.id) { board.now.state = 'ok'; tone(1320); nextButton(); return; }
   board.heard = id; tone(330); drawStep(false); showAsked();
 }
 function finishBoard() {
   const { list } = board, ok = list.filter((q) => q.state === 'ok').length, tried = list.filter((q) => q.state !== 'todo').length;
-  if (!tried) return;
-  results.buttons = { good: ok === list.length, verdict: ok === list.length ? 'Every button works.' : `${ok} of ${list.length} buttons work.`, data: list.map(({ id, state, got }) => ({ id, state, got })) };
+  if (!tried && !extras.length) return;
+  const says = [tried ? (ok === list.length ? 'Every button works.' : `${ok} of ${list.length} buttons work.`) : '', extras.length ? `Extra buttons: ${extras.length}, ${extras.filter((n) => n.extra.answered).length} with a message.` : ''];
+  results.buttons = { good: tried > 0 && ok === list.length, verdict: says.filter(Boolean).join(' '), data: list.map(({ id, state, got }) => ({ id, state, got })) };
   recorder.note('Result: Buttons', { verdict: results.buttons.verdict, result: results.buttons.data }); share();
 }
 ride.on('button', (id, down) => { const row = document.querySelector(`[data-button="${id}"]`); row?.classList.toggle('down', down); if (down) heard(id); });
@@ -161,14 +165,75 @@ const pushed = new Set();
 ride.on('data', (d) => { for (const [side, way] of PADDLES) { const id = `paddle.${side}.${way}`, key = `${d.id} ${id}`, value = d.reader.paddles[side] * way; if (value > 60 && !pushed.has(key)) { pushed.add(key); heard(id); } else if (value < 20) pushed.delete(key); } });
 function drawButtons() {
   const { list, now } = board, groups = [...new Set(list.map((q) => q.group))], done = list.filter((q) => q.state !== 'todo').length;
+  if (finding) return drawFinding();
   const says = { todo: '', ok: 'Works', bad: 'Problem' }, marks = { todo: '', ok: '✓', bad: '!' };
   const row = (q) => { const li = el('li', { className: [q.state, q === now ? 'now' : ''].join(' ') }, el('button', { type: 'button', onclick: () => choose(q) }, el('span', { className: 'mark' }, marks[q.state]), q.name, el('small', {}, q === now ? 'Press it now' : q.got ? `Showed: ${nameOf(q.got)}` : says[q.state]))); li.dataset.button = q.id; return li; };
   return [
-    el('p', { className: now ? '' : 'verdict' }, now ? 'Press the yellow button on your device. It is ticked by itself, then the next one turns yellow.' : results.buttons?.verdict ?? ''),
+    el('p', { className: now || !results.buttons ? '' : 'verdict' }, now ? 'Press the yellow button on your device. It is ticked by itself, then the next one turns yellow.' : results.buttons?.verdict ?? (list.length ? '' : 'PedalConnect knows no button on your devices. Add them one by one.')),
     now ? el('div', { className: 'ask' }, el('div', {}, el('strong', { role: 'status' }, now.name), el('p', {}, board.heard ? `We received: ${nameOf(board.heard)}. If you pressed the wrong one, just press again.` : `${done} of ${list.length} done`)),
-      el('div', { className: 'row' }, ...(board.heard ? [button(`I did press “${now.name}”`, () => { Object.assign(now, { state: 'bad', got: board.heard }); nextButton(); })] : []), button('It does not answer', () => { now.state = 'bad'; nextButton(); }))) : el('div', { className: 'row' }, button('Test the buttons again', () => { for (const q of list) q.state = 'todo', q.got = null; delete results.buttons; choose(list[0]); })),
+      el('div', { className: 'row' }, ...(board.heard ? [button(`I did press “${now.name}”`, () => { Object.assign(now, { state: 'bad', got: board.heard }); nextButton(); })] : []), button('It does not answer', () => { now.state = 'bad'; nextButton(); }))) : !list.length ? '' : el('div', { className: 'row' }, button('Test the buttons again', () => { for (const q of list) q.state = 'todo', q.got = null; delete results.buttons; choose(list[0]); })),
     el('div', { className: 'boards' }, ...groups.map((g) => el('div', {}, el('h3', {}, g), el('ul', {}, ...list.filter((q) => q.group === g).map(row))))),
+    ...drawExtras(),
   ];
+}
+
+// --- Buttons that are not in the list: we notice one, the rider says where it is ---
+const LEARN = 6, SIDES = { left: 'Left', right: 'Right', middle: 'Middle' }; // seconds without any button: the Tacx Neo Bike speaks every 2 s
+const STEADY = ['bikeData', 'control', 'power', 'csc', 'heart'].map((name) => short(CHANNEL[name])).concat('2a19'); // these change without any button; the last one is the battery
+let finding = null, extras = []; // extras: their notes in the recording, { extra: { side, place, answered, from, to, sources, ids } }
+const deviceName = (id) => ride.devices.find((d) => d.id === id)?.name ?? id;
+ride.on('frame', ({ device, channel, bytes, out }) => { if (finding?.finder && !out && finding.finder.frame(recorder.now(), device.id, channel, bytes)) queueMicrotask(drawFound); }); // later: the same message may be about a known button
+ride.on('button', (id, down, device) => {
+  if (!finding?.finder || !device) return;
+  const { finder } = finding, known = board.list.find((q) => q.id === id);
+  if (!known) { if (!finder.learning) finding.ids.add(id); return; }
+  finder.known(recorder.now(), device.id);
+  if (down && !finder.learning) { finding.known = known.name; drawFound(); }
+});
+ride.on('data', (d) => { if (finding?.finder && Object.values(d.reader.paddles).some((v) => Math.abs(v) > 20)) finding.finder.known(recorder.now(), d.id); });
+async function find() {
+  const mine = finding = { finder: null, side: '', place: '', known: '', ids: new Set(), from: 0, problem: '' };
+  drawStep(true); drawMoves(); drawLive();
+  for (const d of ride.devices) try { await ride.explore(d); } catch (error) { mine.problem = `We cannot listen to all of ${d.name}: ${error.message}`; }
+  if (finding !== mine) return;
+  mine.finder = new Finder(STEADY); recorder.note('Press nothing'); drawStep(false);
+  for (let left = LEARN; left > 0; left--) { $('found').textContent = `Ready in ${left} s`; await new Promise((r) => setTimeout(r, 1000)); if (finding !== mine) return; if (!$('found')) return stopFinding(); }
+  mine.finder.listen(); mine.from = recorder.now(); recorder.note('Press an extra button'); tone(880);
+  drawStep(false); drawLive();
+}
+function stopFinding() { if (!finding) return; finding = null; recorder?.note('Stopped: extra button'); }
+/** Only the words that change: the rider may be typing. */
+function drawFound() {
+  if (!finding?.finder || finding.finder.learning || !$('found')) return;
+  const { finder, known } = finding, { sources, found } = finder;
+  if (found && !finding.told) { finding.told = true; tone(1320); }
+  $('found').textContent = found ? `New button found. Messages received: ${sources.map((s) => `${s.messages} from ${deviceName(s.device)}`).join(', ')}.` : known ? `“${known}” is already in the list. Press another one.` : 'Nothing new received yet.';
+  $('keep').textContent = found ? 'Save this button' : 'It sends nothing: save it anyway';
+}
+function drawFinding() {
+  const { finder, problem } = finding, listening = finder && !finder.learning, cancel = button('Cancel', () => { stopFinding(); draw(true); });
+  if (listening) queueMicrotask(drawFound);
+  return [
+    el('p', {}, listening ? 'Press one button that is not in the list, three times. Then say where it is.' : 'We first listen to your devices while nothing is pressed. If you are riding, keep the same pace.'),
+    el('div', { className: 'ask' }, el('div', {}, el('strong', {}, listening ? 'Press the extra button' : 'Press nothing'), el('p', { id: 'found', role: 'status' }, finder ? '' : 'Listening to every channel…')), listening ? '' : cancel),
+    ...(problem ? [el('p', {}, problem)] : []),
+    ...(listening ? [el('form', { onsubmit: (e) => { e.preventDefault(); keepExtra(); } },
+      el('fieldset', { className: 'sides' }, el('legend', {}, 'Side of the bike'), ...Object.entries(SIDES).map(([side, name]) => el('label', {}, el('input', { type: 'radio', name: 'side', value: side, required: true, checked: finding.side === side, onchange: () => { finding.side = side; } }), name))),
+      el('div', { className: 'fields' }, el('label', {}, 'Where it is, and what it does', el('input', { value: finding.place, required: true, maxLength: 120, pattern: '.*\\S.*', title: 'Say where the button is', autocomplete: 'off', placeholder: 'Big shift button, behind the lever', oninput: (e) => { finding.place = e.target.value; } }))),
+      el('div', { className: 'row' }, el('button', { id: 'keep', className: 'button main' }, ''), cancel))] : []),
+  ];
+}
+function keepExtra() {
+  const { finder, side, place, ids, from } = finding, answered = finder.found;
+  extras.push(recorder.note('Extra button', { extra: { side, place: place.trim(), answered, from, to: recorder.now(), sources: answered ? finder.sources : [], ...(ids.size ? { ids: [...ids] } : {}) } }));
+  finding = null; changedExtras();
+}
+function dropExtra(note) { extras = extras.filter((n) => n !== note); recorder.notes = recorder.notes.filter((n) => n !== note); changedExtras(); }
+function changedExtras() { delete results.buttons; if (board.now) share(); else finishBoard(); draw(true); }
+function drawExtras() {
+  return [el('div', { className: 'extras' }, el('h3', {}, 'Extra buttons'), el('p', {}, 'Does your device have a button that is not listed above? Add it, even if it sends nothing: we need to know that too.'),
+    ...(extras.length ? [el('ul', { className: 'devices' }, ...extras.map((n) => el('li', {}, el('div', {}, el('strong', {}, `${SIDES[n.extra.side]}: ${n.extra.place}`), el('small', {}, n.extra.answered ? 'Message received' : 'No message received')), button('Remove', () => dropExtra(n), { ariaLabel: `Remove ${n.extra.place}` }))))] : []),
+    button(extras.length ? 'Add another button' : 'Add an extra button', find))];
 }
 
 // --- The steps ---
@@ -177,12 +242,12 @@ const STEPS = [
   { key: 'start', name: 'Start', why: () => '', done: () => agreed !== null, draw: drawStart },
   { key: 'devices', name: 'Connect', why: () => (agreed === null ? 'Choose first how to start' : ''), done: () => ride.devices.length, draw: drawDevices },
   test('basics'), test('double'), test('slope'),
-  { key: 'buttons', name: 'Buttons', why: () => (layoutsOf(ride.devices).length ? '' : 'Needs a device with buttons'), done: () => results.buttons, draw: drawButtons },
+  { key: 'buttons', name: 'Buttons', why: () => (layoutsOf(ride.devices).length || (ride.devices.length && (only || ride.devices.some((d) => d.bike || d.explore))) ? '' : 'Needs a device with buttons'), done: () => results.buttons, draw: drawButtons },
   { key: 'finish', name: 'Finish', why: () => (recorder ? '' : 'Connect a device first'), done: () => false, draw: drawFinish },
 ];
-const possible = () => STEPS.filter((s) => !s.why()), step = () => STEPS.find((s) => s.key === at);
+const steps = () => STEPS.filter((s) => !only || !TESTS[s.key]), possible = () => steps().filter((s) => !s.why()), step = () => STEPS.find((s) => s.key === at);
 function go(key) {
-  if (at === 'buttons' && key !== 'buttons' && !results.buttons) finishBoard();
+  if (at === 'buttons') { stopFinding(); if (key !== 'buttons' && !results.buttons) finishBoard(); }
   at = key; if (key === 'buttons') { fillBoard(); if (board.now) recorder.note(`Press: ${board.now.name}`, { button: board.now.id }); }
   draw(true); scrollTo({ top: 0, behavior: 'instant' }); if (key === 'buttons') showAsked();
 }
@@ -190,7 +255,8 @@ function go(key) {
 function drawStart() {
   const start = (yes) => { agreed = yes; drawSending(); go('devices'); };
   return [el('p', {}, 'Check a cadence sensor or heart rate strap live, or test a trainer, pedals or controllers in five to ten minutes.'), el('p', {}, 'Your results help PedalConnect support more devices. They can be sent to us after each test.'),
-    el('ul', {}, el('li', {}, 'Sent: what your devices say (power, cadence, speed, gears, buttons, steering), the test results, the model and remarks you type, and your browser’s version.'), el('li', {}, 'Never sent: your name, your heart rate, or the serial number in a device’s name.'), el('li', {}, 'At Finish you can request an email when your device is supported. We keep the address separately and delete it with your results.'), el('li', {}, 'You can read it all before the end, and delete it from this page later.')),
+    el('ul', {}, el('li', {}, 'Sent: what your devices say (power, cadence, speed, gears, buttons, steering), the test results, the model, remarks and places of buttons you type, and your browser’s version.'), el('li', {}, 'Never sent: your name, your heart rate, or the serial number in a device’s name.'), el('li', {}, 'At Finish you can request an email when your device is supported. We keep the address separately and delete it with your results.'), el('li', {}, 'You can read it all before the end, and delete it from this page later.')),
+    el('label', { className: 'only' }, el('input', { type: 'checkbox', checked: only, onchange: (e) => { only = e.target.checked; draw(); } }), 'Test only the buttons'),
     el('div', { className: 'row' }, button('Start and send my results', () => start(true), { className: 'button main' }), button('Start without sending', () => start(false))),
     ...(sender.sent.length ? [el('p', {}, `This browser has already sent ${sender.sent.length} recording${sender.sent.length === 1 ? '' : 's'}. `, button('Delete what I sent', forget))] : [])];
 }
@@ -254,8 +320,8 @@ function drawMoves() {
 }
 function draw(focus = false) {
   if (step().why() && !running) at = ride.devices.length || !recorder ? 'devices' : 'finish'; // its device was removed
-  if (at === 'buttons') fillBoard();
-  $('steps').replaceChildren(...STEPS.map((s, i) => { const why = s.why(), done = s.done(), b = el('button', { type: 'button', disabled: !!why || !!running, onclick: () => go(s.key) }, el('span', { className: 'mark' }, done ? '✓' : String(i + 1)), el('span', { className: 'name' }, s.name, why ? el('small', {}, why) : null)); if (s.key === at) b.ariaCurrent = 'step'; return el('li', { className: done ? 'ok' : '' }, b); }));
+  if (at === 'buttons') fillBoard(); else stopFinding();
+  $('steps').replaceChildren(...steps().map((s, i) => { const why = s.why(), done = s.done(), b = el('button', { type: 'button', disabled: !!why || !!running, onclick: () => go(s.key) }, el('span', { className: 'mark' }, done ? '✓' : String(i + 1)), el('span', { className: 'name' }, s.name, why ? el('small', {}, why) : null)); if (s.key === at) b.ariaCurrent = 'step'; return el('li', { className: done ? 'ok' : '' }, b); }));
   if (!running || focus) drawStep(focus); else if (!$('count')) drawStep(false);
   drawMoves(); drawSending(); drawLive();
 }
@@ -275,7 +341,8 @@ function fillLive() {
 function drawLive() {
   cells.clear(); $('live').hidden = !ride.devices.length || at === 'start';
   $('live').replaceChildren(...ride.devices.map((d) => { const b = el('b', {}, '–'); cells.set(d, b); return el('div', {}, b, el('small', {}, d.connected ? d.name : `${d.name}: lost, trying again…`)); }));
-  $('simulated').hidden = !sim || !ride.devices.some((d) => Object.values(sim.devices).includes(d.bluetooth)); $('simPress').hidden = at !== 'buttons' || !board.now;
+  $('simulated').hidden = !sim || !ride.devices.some((d) => Object.values(sim.devices).includes(d.bluetooth)); $('simPress').hidden = at !== 'buttons' || (finding ? !finding.finder || finding.finder.learning : !board.now);
+  $('simPress').textContent = finding ? 'Press an unknown button' : 'Press the button asked for';
   fillLive(); // at once: filled later, it would push the page down
 }
 ride.on('change', () => draw());
@@ -283,7 +350,8 @@ setInterval(() => { fillLive(); if ($('chart')) drawChart(); }, 250);
 
 const pedal = () => { if (sim) Object.assign(sim.rider, { watts: +$('simWatts').value, cadence: +$('simCadence').value }); };
 $('simWatts').oninput = $('simCadence').oninput = pedal;
-$('simPress').onclick = () => { const id = board.now?.id; if (!id) return; sim.press(id, true); setTimeout(() => sim.press(id, false), 80); };
+// The real Kickr Bike Shift has 12 buttons: 13 is made up
+$('simPress').onclick = () => { const id = finding ? 'kickr.13' : board.now?.id; if (!id) return; sim.press(id, true); setTimeout(() => sim.press(id, false), 80); };
 
 // --- Live chart: one minute of power, at most two sources. A device keeps its color. ---
 const colors = new Map(), colorOf = (d) => { if (!colors.has(d)) colors.set(d, COLORS.find((c) => !powered().some((o) => o !== d && colors.get(o) === c)) ?? COLORS[1]); return colors.get(d); };

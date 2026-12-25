@@ -25,6 +25,10 @@
 /* Always on screen: the rider reads it from the saddle, and cannot scroll */
 .ask { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem 2rem; align-items: center; background: var(--yellow); border: 2px solid var(--ink); border-radius: 4px; padding: .8rem 1.25rem; margin-top: 1.25rem; } .ask strong { font: 700 clamp(2rem, 5vw, 3.2rem)/1.05 var(--sign); display: block; } .ask p { margin: .2rem 0 0; }
 
+/* Buttons that are not in the list */
+.extras { margin-top: 2.5rem; } .sides { border: 0; margin: 1.5rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; } .sides legend { padding: 0; margin-bottom: .4rem; }
+.sides label, .only { display: flex; gap: .6rem; align-items: center; min-height: 2.75rem; cursor: pointer; } .sides input, .only input { width: 1.4rem; height: 1.4rem; accent-color: var(--ink); } .only { margin: 1rem 0; font-weight: 600; }
+
 .chart { position: relative; } .chart canvas { width: 100%; height: 11rem; display: block; } .legend { display: flex; flex-wrap: wrap; gap: .3rem 1.4rem; margin: 1.5rem 0 .5rem; } .legend span::before { content: ''; display: inline-block; width: 1.1rem; height: 3px; margin-right: .5rem; vertical-align: middle; background: var(--c); }
 .tip { position: absolute; top: 0; pointer-events: none; background: var(--ink); color: #fff; border-radius: 4px; padding: .35rem .6rem; font-size: .9rem; white-space: pre; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem; margin: 1.25rem 0; } .fields label { display: grid; gap: .25rem; } details { margin-top: 1.5rem; } summary { cursor: pointer; font-weight: 600; } details > * + * { margin-top: 1rem; } #preview { max-height: 20rem; overflow: auto; white-space: pre; }

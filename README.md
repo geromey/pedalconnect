@@ -159,7 +159,7 @@ npm start      # http://localhost:8080
 ```
 
 - `/`: the presentation, with a small game to ride with a trainer, power meter or Bluetooth cadence sensor. The simulator works without hardware. With cadence alone the demo uses a fixed virtual gear (5.9 m per crank turn). The power display stays blank. A heart rate strap adds a live reading in bpm.
-- `/cave.html`: the Pain Cave. It tests your hardware step by step, compares two power sources and measures the resistance. If the rider agrees, the recording is sent to the server.
+- `/cave.html`: the Pain Cave. It tests your hardware step by step, compares two power sources and measures the resistance. `/cave.html#buttons` tests only the buttons. A button that PedalConnect does not know can be added there: the page notices its messages and the rider says where it is. If the rider agrees, the recording is sent to the server.
 - `/bikes.html`: the smart bikes and their buttons. Press them all, see which answer, and steer.
 - `/compatible.html`: what is tested on a real device, what should work, and what is missing.
 - `/examples/minimal.html`: the smallest game.
