@@ -20,6 +20,8 @@ The compatibility page now names the common smart trainers, says which ones need
 
 The Pain Cave no longer opens a saved recording. It still saves one as a file.
 
+The smallest game is now about steering: seen from above, the rider steers to the stars and brakes to reach the far ones. The arrow keys do the same. Its slope goes from -4 to 4%. Tested with simulated devices only.
+
 ## 0.1.0 — December 25, 2026
 
 First public release on [npm](https://www.npmjs.com/package/pedalconnect/v/0.1.0). The package includes the JavaScript modules and a standalone browser script. The README shows how to install the package, connect a device and display power.
