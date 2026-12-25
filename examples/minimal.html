@@ -5,17 +5,21 @@
 <link rel="icon" href="../icon.svg">
 <title>The smallest PedalConnect game</title>
 <style>
-  body { font: 18px/1.5 system-ui, sans-serif; max-width: 30rem; margin: 2rem auto; padding: 0 1rem; color: #16202b; }
-  canvas { display: block; width: 100%; border-radius: 8px; background: #7fae78; }
+  body { font: 18px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 1rem auto; padding: 0 1rem; color: #16202b; }
+  h1, p { margin: 0 0 .5rem; } h1 { line-height: 1.2; }
+  canvas { display: block; width: min(100%, max(15rem, 100vh - 16rem)); margin: 0 auto .5rem; /* all of it fits on a laptop */ border-radius: 8px; background: #7fae78; }
   button { font: inherit; padding: .4em .8em; margin: .15em 0; }
+  dialog { width: min(40rem, 100vw - 2rem); box-sizing: border-box; max-height: 90vh; } dialog form { text-align: right; }
 </style>
 <h1>Steer to the stars</h1>
 <p>Pedal, steer and brake with your bike or controllers, or with the arrow keys ← → ↓. The road is orange uphill and blue downhill.</p>
+<p><button id="add">Add a device</button> <button id="fake">Ride without a bike</button> <button id="open">Settings</button></p>
 <canvas id="game" width="480" height="480"></canvas>
 <p id="numbers" role="status">Connect a trainer, or try without one.</p>
-<p><button id="add">Add a device</button> <button id="fake">Ride without a bike</button></p>
+<dialog id="settings" aria-label="Settings"><form method="dialog"><button>Close</button></form><div id="panel"></div></dialog>
 <script type="module">
   import { createRide, Motion } from '../src/index.js';
+  import { createPanel } from '../src/panel.js';
   import { createSimulator } from '../src/simulator.js';
   const $ = (id) => document.getElementById(id);
 
@@ -30,9 +34,13 @@
   };
   ride.on('change', () => { if (ride.message) $('numbers').textContent = ride.message; });
 
+  // The settings: devices, resistance and buttons, in a ready-made menu
+  createPanel(ride, $('panel'));
+  $('open').onclick = () => $('settings').showModal();
+
   // The arrow keys, for a trainer that does not steer
   const keys = new Set(), key = (name) => (keys.has(name) ? 1 : 0);
-  addEventListener('keydown', (e) => { if (['ArrowLeft', 'ArrowRight', 'ArrowDown'].includes(e.key)) { keys.add(e.key); e.preventDefault(); } });
+  addEventListener('keydown', (e) => { if (!$('settings').open && ['ArrowLeft', 'ArrowRight', 'ArrowDown'].includes(e.key)) { keys.add(e.key); e.preventDefault(); } });
   addEventListener('keyup', (e) => keys.delete(e.key));
   addEventListener('blur', () => keys.clear());
 

@@ -45,7 +45,7 @@ const ride = createRide({ actions: { hop: 'Hop', bell: 'Bell' } });
 ride.on('action', (name) => play(name)); // 'hop' or 'bell'
 ```
 
-The [settings page](https://github.com/geromey/pedalconnect/blob/main/examples/settings.html) shows the result with simulated controllers. See the [minimal game](https://github.com/geromey/pedalconnect/blob/main/examples/minimal.html) for a working example with steering, braking, resistance and a simulated trainer.
+The [settings page](https://github.com/geromey/pedalconnect/blob/main/examples/settings.html) shows the result with simulated controllers. See the [minimal game](https://github.com/geromey/pedalconnect/blob/main/examples/minimal.html) for a working example with steering, braking, resistance, the settings menu and a simulated trainer.
 
 ### Buttons and the settings menu
 
