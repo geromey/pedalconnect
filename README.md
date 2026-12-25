@@ -2,7 +2,7 @@
 
 Connects smart trainers, power meters, cadence sensors, heart rate straps and controllers to web games. Plain JavaScript, no dependency, MIT license. Try it on [pedalconnect.org](https://pedalconnect.org).
 
-> Version 0.1.0 is a beta. Real hardware tests so far cover a Wahoo Kickr Bike Shift, Favero Assioma pedals and Zwift Play controllers with older firmware.
+> Version 0.2.0 is a beta. Real hardware tests so far, made with version 0.1.0, cover a Wahoo Kickr Bike Shift, a Tacx Neo Bike Smart, Favero Assioma pedals and Zwift Play controllers with older firmware.
 
 ## Install
 
@@ -49,7 +49,7 @@ The [settings page](https://github.com/geromey/pedalconnect/blob/main/examples/s
 
 ### Buttons and the settings menu
 
-> Changed after version 0.1.0: in this repository, not yet in the npm package.
+> Changed in version 0.2.0.
 
 Name your actions, the most important one first. On each device, the buttons are shared in this order:
 
@@ -67,7 +67,7 @@ A bike may have too few buttons. A Tacx Neo Bike only gives two, which steer. `r
 
 ### A file for Strava
 
-> Added after version 0.1.0: in this repository, not yet in the npm package.
+> Added in version 0.2.0.
 
 `pedalconnect/fit` records the ride and writes a FIT file, which the player downloads and uploads to [Strava](https://www.strava.com/upload/select).
 

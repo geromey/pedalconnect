@@ -6,7 +6,7 @@ import { RATIOS, gearRatio, virtualSlope } from './gears.js';
 import { AIR, Motion } from './motion.js';
 
 export { Motion, LAYOUTS, BIKES, PROOF, findBike };
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 
 const REAL_RATIO = 34 / 14; // if the player does not say which gear the chain is on
 const clamp = (v, low, high) => Math.max(low, Math.min(high, v));

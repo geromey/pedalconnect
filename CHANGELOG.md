@@ -1,6 +1,8 @@
 # Changelog
 
-## Not on npm yet
+## 0.2.0 — December 25, 2026
+
+If your page always shows the menu of `createPanel()`, pass it `{ pause: false }`: a visible menu now keeps the buttons from the game. The default buttons also changed. Both are explained below.
 
 The Pain Cave can test only the buttons: tick the box at the start, or open `cave.html#buttons`. It can also add a button that is not listed. It listens to every channel for 6 s while nothing is pressed, then notices the messages that differ, and the rider says where the button is. A button that sends nothing can be noted too. All of it is kept in the recording, and `npm run captures` lists these buttons with their bytes.
 

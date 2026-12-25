@@ -44,7 +44,6 @@ The first and second Kickr Bikes are not told apart: their buttons are read the 
 
 - **Zwift Ride**: sources disagree on the bits from Z onwards. We use `0x80` for Z, as three projects do; another says `0x100`. The second version stays silent until Zwift has unlocked it.
 - **Muov**: its buttons are read as those of a Zwift Ride. That is an assumption. How it sends the leaning is unknown.
-- **Tacx**: whether the brakes send anything. See below.
 - **Wattbike**: only the gear is known to be sent, by the first Atom. It is not read.
 
 A recording made in the Pain Cave settles any of these.
@@ -68,7 +67,8 @@ Power and cadence follow the rider. The two inner buttons answered under their o
 
 - **Deduced**: the low bits of `fe031004` count the presses. `fe031003` holds teeth: in the three gears used, the speed divided by the cadence and by that ratio always gives a wheel of 2.14 m.
 - **Resistance**: it follows the slope. In the same gear, 2% took the force at the wheel from 11.3 to 24.6 N, and 0% brought it back to 11.4 N. That is a bike and rider of about 67 to 72 kg. The Pain Cave refused this result because the rider slowed down on the slope, so it is to be confirmed.
-- **Unknown**: the brakes. The rider made other tries without saying which button was pressed, and no press showed on the channels of Tacx. Nor do we know what the bike sends when it cannot shift any further.
+- **Brakes**: they send nothing over Bluetooth, says the rider, who tried them. The recording agrees: apart from the inner buttons and the gear, no press showed on the channels of Tacx.
+- **Unknown**: what the bike sends when it cannot shift any further.
 
 ## Sources
 
