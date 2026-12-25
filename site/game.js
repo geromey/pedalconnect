@@ -2,6 +2,7 @@
 import { createRide, Motion } from './src/index.js';
 import { createPanel } from './src/panel.js';
 import { createSimulator } from './src/simulator.js';
+import { gearPositions } from './gear.js';
 import './config.js';
 
 const $ = (id) => document.getElementById(id);
@@ -101,7 +102,7 @@ let last = performance.now(), wrote = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const seconds = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now;
-  const { watts, cadence, heartRate, brake } = ride.read(), slope = slopeAt(motion.distance);
+  const { watts, cadence, heartRate, brake, gear } = ride.read(), slope = slopeAt(motion.distance);
   ride.setSlope(ride.devices.length ? slope : 0, { speed: motion.speed });
   const powered = !!ride.source, virtual = !powered && (cadence !== null || ride.devices.some((d) => d.kinds.has('csc')));
   const moving = motion.speed > 0 || watts > 0 || cadence > 0 || height > 0 || rings.length;
@@ -119,6 +120,11 @@ function frame(now) {
   if (now - wrote < 250) return; // easier to read
   wrote = now;
   $('pulse').hidden = heartRate === null;
+  const positions = gearPositions(gear);
+  for (const id of ['chainring', 'sprocket']) {
+    $(id).parentElement.hidden = !positions;
+    $(id).textContent = positions?.[id] ?? '';
+  }
   for (const [id, text] of Object.entries({ watts: powered ? watts : '–', cadence: cadence === null ? '–' : Math.round(cadence), bpm: heartRate ?? '–', speedLabel: virtual ? 'Virtual speed' : 'Speed', slope: slope.toFixed(1), speed: Math.round(motion.speed * 3.6) })) $(id).textContent = text;
 }
 requestAnimationFrame(frame);

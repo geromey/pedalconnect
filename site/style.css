@@ -28,9 +28,8 @@ input, select, textarea { max-width: 100%; font: inherit; color: inherit; backgr
 .hero .wrap { padding-top: clamp(1rem, 4vw, 3rem); } .hero h1 { max-width: 14ch; } .hero p { font-size: 1.2rem; max-width: 46ch; }
 .hero .lede { display: grid; grid-template-columns: 1.3fr 1fr; gap: 1rem 3rem; align-items: end; }
 #profile { display: block; width: 100%; height: clamp(15rem, 38vw, 24rem); margin-top: 1rem; }
-.stones { display: grid; grid-template-columns: repeat(5, 1fr); gap: .9rem; margin: 0; }
-.stones:has(#pulse:not([hidden])) { grid-template-columns: repeat(6, 1fr); }
-.stone { margin: 0; border: 2px solid var(--ink); border-radius: 2.2rem 2.2rem 0 0; background: var(--ground); text-align: center; overflow: hidden; }
+.stones { display: flex; flex-wrap: wrap; gap: .9rem; margin: 0; }
+.stone { flex: 1 1 0; margin: 0; border: 2px solid var(--ink); border-radius: 2.2rem 2.2rem 0 0; background: var(--ground); text-align: center; overflow: hidden; }
 .stone dt { background: var(--yellow); border-bottom: 2px solid var(--ink); padding: .8rem .3rem .3rem; font: 600 1.05rem/1.1 var(--sign); } .stone dd { margin: 0; padding: .4rem .3rem .6rem; font: 700 2.3rem/1 var(--sign); font-variant-numeric: tabular-nums; } .stone small { font-size: 1.05rem; font-weight: 600; }
 .dock { margin-top: 1.25rem; padding: 1rem 1.25rem; background: var(--mist); border-radius: 4px; } .dock label { display: flex; align-items: center; gap: .6rem; flex: 1 1 15rem; } .dock input { flex: 1; min-width: 6rem; } .dock output { min-width: 4.2em; font-variant-numeric: tabular-nums; }
 .road { padding-top: 1.25rem; } .road .hint { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; align-items: center; margin: 1.25rem 0 0; font-size: 1rem; max-width: none; }
@@ -43,5 +42,12 @@ code { font-family: ui-monospace, 'Cascadia Code', Menlo, monospace; font-size: 
 footer { padding: 2rem 0 3rem; border-top: 1px solid var(--line); color: var(--soft); }
 dialog { width: min(42rem, calc(100vw - 2rem)); max-height: 85vh; border: 2px solid var(--ink); border-radius: 4px; padding: 1.5rem; color: var(--ink); } dialog::backdrop { background: rgb(22 32 43 / .55); } dialog header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; }
 
-@media (max-width: 46rem) { .hero .lede, .split { grid-template-columns: minmax(0, 1fr); } .stones { grid-template-columns: repeat(6, 1fr); } .stone { grid-column: span 2; } .stones:has(#pulse[hidden]) .stone:nth-child(n + 4) { grid-column: span 3; } .site nav { margin-left: 0; } }
+@media (46rem < width <= 63rem) {
+  .stones:has(.stone:last-child:not([hidden])) .stone { flex-basis: 21%; }
+}
+@media (max-width: 46rem) {
+  .hero .lede, .split { grid-template-columns: minmax(0, 1fr); } .site nav { margin-left: 0; }
+  .stone { flex-basis: 28%; }
+  .stones:has(#pulse[hidden]) .stone:nth-child(n + 4), .stone:nth-last-child(-n + 2) { flex-basis: 40%; }
+}
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

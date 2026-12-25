@@ -2,6 +2,10 @@
 
 ## 0.1.0, not on npm yet
 
+The demo, Smart bikes and Pain Cave show the chainring and sprocket selected on a bike or trainer that reports both positions on the KICKR gear channel. They disappear on disconnect. The display never infers positions from virtual gears or the rider’s settings.
+
+Tested in December 2026 with recorded KICKR Bike Shift messages and simulated devices. Automated tests cover shifts, brake messages, reconnection and virtual gears. Chrome on Linux covered all three pages at desktop and mobile widths. No new ride on real hardware.
+
 Standalone Bluetooth CSC sensors now supply cadence to games and replays. The demo uses virtual speed when only cadence is available and shows live heart rate. The Pain Cave shows both readings without a timed test. It removes heart rate from trainer frames as well as strap notifications. Riders can request an email when support is ready. Addresses are kept separately and deleted with the recording.
 
 Tested for this change in December 2026 with simulated devices only. Automated tests cover crank and wheel fields, stopped and silent sensors, replay, heart rate filtering, private email storage, cancellation and deletion. Chrome on Linux at desktop and mobile widths covered virtual speed, the return to measured power, heart rate timeout and the final form. No real cadence sensor or heart rate strap has been tried.

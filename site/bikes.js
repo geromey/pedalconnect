@@ -4,6 +4,7 @@ import { PADDLES, everyButton, layoutsOf } from './src/buttons.js';
 import { createSimulator } from './src/simulator.js';
 import { toHex } from './src/capture.js';
 import { about, el } from './src/panel.js';
+import { gearText } from './gear.js';
 import './config.js';
 
 const $ = (id) => document.getElementById(id);
@@ -61,11 +62,19 @@ function forget() { heard.clear(); extra.clear(); shown = null; drawKeys(); draw
 $('again').onclick = forget;
 ride.on('button', set);
 
+function drawGear() {
+  const text = gearText(ride.gear);
+  $('gear').hidden = !text;
+  $('gear').textContent = text;
+}
+ride.on('data', (_, kind) => { if (kind === 'gear') drawGear(); });
+
 function draw() {
   const { devices } = ride, layouts = layoutsOf(devices);
   $('real').disabled = $('other').disabled = ride.adding || !ride.supported; $('fake').disabled = ride.adding;
   $('message').textContent = ride.adding ? 'Pick your bike in the browser’s list…' : ride.message || (devices.length ? '' : ride.supported ? 'Wake your bike up, and close Zwift and the maker’s app: many bikes accept only one connection.' : 'This browser cannot use Bluetooth. Use Chrome or Edge on a computer or an Android phone.');
   $('devices').replaceChildren(...devices.map(deviceRow));
+  drawGear();
   if (!devices.length) { heard.clear(); extra.clear(); down.clear(); frames.length = 0; }
   const appears = $('test').hidden && layouts.length; $('test').hidden = !layouts.length; $('raw').hidden = !devices.length; drawKeys(); drawCount(); if (appears) $('test').scrollIntoView();
   for (const row of $('list').children) row.classList.toggle('mine', devices.some((d) => d.bike?.key === row.dataset.key));

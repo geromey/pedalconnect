@@ -6,6 +6,7 @@ import { about, el } from './src/panel.js';
 import { Recorder, writeCapture, readCapture, decodeCapture, anonymous } from './src/capture.js';
 import { comparePower, held, measureSlope, settled } from './src/analysis.js';
 import { Sender } from './send.js';
+import { gearText } from './gear.js';
 import './config.js';
 
 const $ = (id) => document.getElementById(id), COLORS = ['#1c63c9', '#d9481c'];
@@ -189,7 +190,7 @@ function go(key) {
 function drawStart() {
   const start = (yes) => { agreed = yes; drawSending(); go('devices'); };
   return [el('p', {}, 'Check a cadence sensor or heart rate strap live, or test a trainer, pedals or controllers in five to ten minutes.'), el('p', {}, 'Your results help PedalConnect support more devices. They can be sent to us after each test.'),
-    el('ul', {}, el('li', {}, 'Sent: what your devices say (power, cadence, speed, buttons), the test results, the model and remarks you type, and your browser’s version.'), el('li', {}, 'Never sent: your name, your heart rate, or the serial number in a device’s name.'), el('li', {}, 'At Finish you can request an email when your device is supported. We keep the address separately and delete it with your results.'), el('li', {}, 'You can read it all before the end, and delete it from this page later.')),
+    el('ul', {}, el('li', {}, 'Sent: what your devices say (power, cadence, speed, gears, buttons), the test results, the model and remarks you type, and your browser’s version.'), el('li', {}, 'Never sent: your name, your heart rate, or the serial number in a device’s name.'), el('li', {}, 'At Finish you can request an email when your device is supported. We keep the address separately and delete it with your results.'), el('li', {}, 'You can read it all before the end, and delete it from this page later.')),
     el('div', { className: 'row' }, button('Start and send my results', () => start(true), { className: 'button main' }), button('Start without sending', () => start(false))),
     ...(sender.sent.length ? [el('p', {}, `This browser has already sent ${sender.sent.length} recording${sender.sent.length === 1 ? '' : 's'}. `, button('Delete what I sent', forget))] : []), opener()];
 }
@@ -279,6 +280,7 @@ function fillLive() {
     if (d.kinds.has('trainer') || d.kinds.has('power')) values.push(`${live ? whole(r.watts) : '–'} W`);
     if (values.length || d.kinds.has('csc')) values.push(`${live ? whole(r.cadence) : '–'} rpm`);
     if (d.kinds.has('heart')) values.push(`${r.pulse(now) ?? '–'} bpm`);
+    if (r.gear) values.push(gearText(r.gear));
     b.textContent = values.join(', ') || 'Ready';
   }
 }

@@ -69,6 +69,8 @@ A page without modules can load `dist/pedalconnect.js` (made by `npm run build`)
 
 A standalone Cycling Speed and Cadence (CSC) sensor supplies cadence from crank turns. Wheel turns alone give no cadence. The ride uses the power source’s cadence first, then another live sensor. Without a fresh reading, cadence returns to `null` after four seconds and heart rate after five.
 
+The demo, Smart bikes and Pain Cave show chainring and sprocket positions when a bike or trainer reports them on the [KICKR gear channel](devices/wahoo-kickr-bike-shift.md#gear). For example, `Chainring 2/2 · Sprocket 3/13` means the second of two chainrings and the third of thirteen sprockets, counting from the easiest. The message gives no tooth counts. In this case `ride.read().gear` returns `{ virtual: false, front: 2, fronts: 2, rear: 3, rears: 13 }`. Virtual gears and devices that send only power, speed or cadence provide no positions.
+
 ### Other modules
 
 | Module | Content |
