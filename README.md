@@ -47,6 +47,34 @@ ride.on('action', (name) => play(name)); // 'hop' or 'bell'
 
 See the [minimal game](https://github.com/geromey/pedalconnect/blob/main/examples/minimal.html) for a working example with a simulated trainer and a custom action.
 
+### A file for Strava
+
+> Added after version 0.1.0: in this repository, not yet in the npm package.
+
+`pedalconnect/fit` records the ride and writes a FIT file, which the player downloads and uploads to [Strava](https://www.strava.com/upload/select).
+
+```js
+import { createFitRecorder, download } from 'pedalconnect/fit';
+
+const recorder = createFitRecorder(ride, { name: 'my-game' });
+createPanel(ride, element, { recorder });               // adds the download button to the menu
+
+recorder.update(seconds, { speed, altitude, lat, lon }); // on every frame
+
+const file = recorder.finish();                         // or with your own button, from a click
+if (file) download(file);
+```
+
+- `seconds` is the time since the last call. `speed` is in m/s and `altitude` in metres. Everything after `seconds` is optional.
+- Without `speed`, the recorder works it out from the watts and the slope given to `setSlope()`.
+- Give `lat` and `lon` only if your road exists in the real world. Without them, the file has no map.
+- Recording starts with the first pedal stroke and pauses when the bike stops.
+- The ride is kept in `localStorage` and survives a reload. After six hours without riding, a new one starts. `lastFile()` gives the last finished ride again.
+- Heart rate is included if a sensor gives it. It is health data: `{ heartRate: false }` leaves it out. Nothing is sent anywhere.
+- Do not call `update()` for a simulated device, so that nobody uploads a ride that did not happen.
+
+The file is marked as virtual cycling. `encodeFit(points)` writes a file from your own points.
+
 ### Options of `createRide`
 
 | Option | Default | Meaning |
@@ -84,7 +112,8 @@ The demo, Smart bikes and Pain Cave show chainring and sprocket positions when a
 |---|---|
 | `Motion`, from `pedalconnect` | Turns watts into speed, for a game without its own physics |
 | `BIKES`, `PROOF`, `findBike(name)`, from `pedalconnect` | The smart bikes, how many buttons each has, and what their reading rests on |
-| `pedalconnect/panel` | A ready-made menu: `createPanel(ride, element)` |
+| `pedalconnect/panel` | A ready-made menu: `createPanel(ride, element, { recorder })`, `recorder` being optional |
+| `pedalconnect/fit` | Records the ride and writes a FIT file: `createFitRecorder(ride)` |
 | `pedalconnect/simulator` | Devices that do not exist: `createSimulator()` |
 | `pedalconnect/capture` | Records what devices send, and reads it back |
 | `pedalconnect/analysis` | Compares two power sources, measures the resistance |

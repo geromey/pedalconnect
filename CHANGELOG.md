@@ -1,5 +1,11 @@
 # Changelog
 
+## Not on npm yet
+
+`pedalconnect/fit` records a ride and writes a FIT file for Strava, with power, cadence, heart rate, speed, distance, and the altitude and position if the game knows them. The ready-made menu offers the download when it is given a recorder. The demo records real rides, not the simulator. The encoder comes from WattHattan. It now leaves out what was never measured, where it used to write a position of 0°, 0°.
+
+Tested on December 25, 2026 with simulated devices only: pauses, missing values, reload, long stop. A file downloaded from the demo in a browser was read without errors by the Garmin FIT SDK. No real ride has been recorded with it, and no file has been uploaded to Strava yet.
+
 ## 0.1.0 — December 25, 2026
 
 First public release on [npm](https://www.npmjs.com/package/pedalconnect/v/0.1.0). The package includes the JavaScript modules and a standalone browser script. The README shows how to install the package, connect a device and display power.

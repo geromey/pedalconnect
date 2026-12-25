@@ -1,5 +1,6 @@
 // A ready-made menu: the devices, the resistance and the buttons. A game can use it, or build its own on the same functions.
 import { inOrder, layoutsOf } from './buttons.js';
+import { download } from './fit.js';
 
 const STYLE = `
 .pc-panel { --pc-ink: #16202b; --pc-soft: #56616d; --pc-line: #d5dbe0; --pc-ground: #fff; --pc-accent: #ffd100; color: var(--pc-ink); background: var(--pc-ground); font: inherit; }
@@ -14,6 +15,7 @@ const STYLE = `
 .pc-panel .pc-add { background: var(--pc-accent); color: #16202b; border-color: #16202b; font-weight: 600; }
 .pc-panel :focus-visible { outline: 3px solid #1c63c9; outline-offset: 2px; }
 .pc-panel label { display: flex; flex-wrap: wrap; gap: .3em .8em; align-items: center; margin: .6em 0; } .pc-panel input[type=range] { flex: 1 1 8em; min-width: 6em; } .pc-panel input[type=text] { width: 6em; }
+.pc-file { display: flex; flex-wrap: wrap; gap: .5em; } .pc-panel [hidden] { display: none; }
 .pc-buttons { display: grid; grid-template-columns: minmax(6em, auto) 1fr 1fr; gap: .4em; align-items: center; } .pc-buttons select { width: 100%; min-width: 0; padding: .4em; }
 .pc-buttons .pc-down { background: var(--pc-accent); color: #16202b; border-radius: 3px; padding: .1em .4em; margin: 0 -.4em; }
 `;
@@ -28,11 +30,12 @@ export function about(device) {
   return [what[0].toUpperCase() + what.slice(1) + (device.controllable ? ', resistance' : ''), ...device.notes].join('. ');
 }
 
-/** Puts the menu in `container`. Returns a function that takes it away. */
-export function createPanel(ride, container) {
+/** Puts the menu in `container`. With a `recorder` from fit.js, it also offers the file of the ride. Returns a function that takes it away. */
+export function createPanel(ride, container, { recorder = null } = {}) {
   if (!document.getElementById('pc-style')) document.head.prepend(el('style', { id: 'pc-style', textContent: STYLE })); // first: the game's own styles win
   const list = el('ul'), message = el('p', { role: 'status' }), add = el('button', { type: 'button', className: 'pc-add', textContent: 'Add a device', onclick: () => ride.add() });
-  const feel = el('section'), maps = el('div'), root = el('div', { className: 'pc-panel' }, el('section', {}, el('h3', {}, 'Devices'), list, add, message), feel, maps);
+  const feel = el('section'), maps = el('div'), file = recorder && fileSection(recorder);
+  const root = el('div', { className: 'pc-panel' }, el('section', {}, el('h3', {}, 'Devices'), list, add, message), file?.section, feel, maps);
   let shown = '', labels = new Map();
 
   function drawDevices() {
@@ -69,5 +72,20 @@ export function createPanel(ride, container) {
   }
   draw(); container.append(root);
   const off = [ride.on('change', draw), ride.on('button', (id, down) => labels.get(id)?.classList.toggle('pc-down', down))];
-  return () => { for (const stop of off) stop(); root.remove(); };
+  return () => { for (const stop of off) stop(); file?.stop(); root.remove(); };
+}
+
+/** The ride being recorded, and its file */
+function fileSection(recorder) {
+  const state = el('p'), save = (file) => { if (file) download(file); draw(); };
+  const finish = el('button', { type: 'button', textContent: 'Finish and download', onclick: () => save(recorder.finish()) }), again = el('button', { type: 'button', textContent: 'Download the last ride', onclick: () => save(recorder.lastFile()) });
+  const two = (n) => String(n).padStart(2, '0');
+  function draw() {
+    const s = recorder.duration;
+    state.textContent = s ? `${(recorder.distance / 1000).toFixed(2)} km in ${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}` : 'Recording starts with your first pedal stroke.';
+    finish.disabled = s < 2; again.hidden = recorder.last.length < 2;
+  }
+  draw(); const timer = setInterval(draw, 1000);
+  const strava = el('a', { href: 'https://www.strava.com/upload/select', target: '_blank', rel: 'noopener', textContent: 'upload it to Strava' });
+  return { section: el('section', {}, el('h3', {}, 'Ride file'), state, el('div', { className: 'pc-file' }, finish, again), el('p', {}, 'Download the .fit file, then ', strava, '. It stays on this device until you do.')), stop: () => clearInterval(timer) };
 }

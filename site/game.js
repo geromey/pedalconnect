@@ -1,13 +1,14 @@
 // The demo: a small game on the profile of a stage. It uses the library as any game would.
 import { createRide, Motion } from './src/index.js';
 import { createPanel } from './src/panel.js';
+import { createFitRecorder } from './src/fit.js';
 import { createSimulator } from './src/simulator.js';
 import { gearPositions } from './gear.js';
 import './config.js';
 
 const $ = (id) => document.getElementById(id);
 const ride = createRide({ actions: { hop: 'Hop', bell: 'Bell' }, controls: ['brake', 'gears'], storageKey: 'pedalconnect-demo' });
-const motion = new Motion({ mass: ride.mass });
+const motion = new Motion({ mass: ride.mass }), recorder = createFitRecorder(ride);
 motion.distance = 760; // at the foot of the longest climb
 
 // --- The road: slopes in percent, one per 100 m, that bring it back to its starting height ---
@@ -36,6 +37,7 @@ $('fake').onclick = async () => {
   for (chosen of ['trainer', 'controllers', 'strap']) if (!ride.devices.some((d) => d.bluetooth === sim.devices[chosen])) await ride.add({ bluetooth: sim.bluetooth });
   push();
 };
+const simulated = () => sim && ride.devices.some((d) => Object.values(sim.devices).includes(d.bluetooth));
 const push = () => { if (!sim) return; Object.assign(sim.rider, { watts: +$('simWatts').value, cadence: +$('simCadence').value }); $('simWattsShown').textContent = `${$('simWatts').value} W`; $('simCadenceShown').textContent = `${$('simCadence').value} rpm`; };
 $('simWatts').oninput = $('simCadence').oninput = push;
 const tap = (id) => { sim?.press(id, true); setTimeout(() => sim?.press(id, false), 80); }; // through the simulated controller, as a real press
@@ -53,7 +55,7 @@ ride.on('change', () => {
   $('message').textContent = lost ? `${lost.name} is lost. Trying again…` : ride.message || (ride.devices.length ? `Connected: ${ride.devices.map((d) => d.name).join(', ')}.` : ride.supported ? '' : 'This browser cannot use Bluetooth. Use Chrome or Edge to connect a device.');
 });
 ride.emit('change');
-createPanel(ride, $('panel'));
+createPanel(ride, $('panel'), { recorder });
 $('menu').onclick = () => $('settings').showModal(); $('shut').onclick = () => $('settings').close();
 
 // --- Drawing ---
@@ -110,6 +112,7 @@ function frame(now) {
     motion.speed = (cadence ?? 0) / 60 * 5.9 * (1 - brake); // one virtual gear, metres per pedal turn
     motion.distance += motion.speed * seconds;
   } else motion.step(seconds, { watts, slope, brake });
+  if (!simulated()) recorder.update(seconds, { speed: motion.speed, altitude: heightAt(motion.distance) }); // only what someone really rode
   turned += ((cadence ?? 0) * Math.PI * 2 * seconds) / 60;
   if (rise || height) { height = Math.max(0, height + rise * seconds); rise = height ? rise - 11 * seconds : 0; }
   rough -= seconds;

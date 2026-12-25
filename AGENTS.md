@@ -6,7 +6,7 @@ Library in plain JavaScript modules, without dependency or build step for its us
 
 | Folder | Content |
 |---|---|
-| `src/` | The library, the only part published on npm. `signals.js` decodes, `reader.js` remembers, `bikes.js` lists the smart bikes, `devices.js` connects, `trainer.js` sends the slope, `buttons.js` maps, `index.js` is what games use |
+| `src/` | The library, the only part published on npm. `signals.js` decodes, `reader.js` remembers, `bikes.js` lists the smart bikes, `devices.js` connects, `trainer.js` sends the slope, `buttons.js` maps, `fit.js` records the ride and writes its file, `index.js` is what games use |
 | `site/` | Presentation and demo (`game.js`), hardware tests (`cave.js`), buttons of smart bikes (`bikes.js`), compatibility (`compatible.js`: a device ridden for real goes in its `TESTED`, and in `devices/README.md`). Uses the library through its public modules only |
 | `server/` | Serves the site and keeps the recordings visitors send. No dependency |
 | `devices/` | One sheet per device, and its captures |
