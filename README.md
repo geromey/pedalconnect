@@ -1,10 +1,10 @@
 # PedalConnect
 
-Connects smart trainers, power meters, heart rate straps and controllers to web games. Plain JavaScript, no dependency, MIT license.
+Connects smart trainers, power meters, heart rate straps and controllers to web games. Plain JavaScript, no dependency, MIT license. Try it on [pedalconnect.org](https://pedalconnect.org).
 
 > Version 0.1.0 has only been tested with simulated devices and with bytes recorded on real ones. Nobody has ridden with it yet. It is not on npm yet.
 
-## Try it
+## Run it
 
 ```bash
 npm start      # http://localhost:8080

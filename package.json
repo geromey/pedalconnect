@@ -4,14 +4,31 @@
   "description": "Connects smart trainers, power meters, heart rate straps and controllers to web games",
   "license": "MIT",
   "author": "geromey",
+  "homepage": "https://pedalconnect.org",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/geromey/pedalconnect.git"
+  },
   "type": "module",
   "exports": {
     ".": "./src/index.js",
     "./*": "./src/*.js"
   },
-  "files": ["src", "dist"],
+  "files": [
+    "src",
+    "dist"
+  ],
   "sideEffects": false,
-  "keywords": ["smart-trainer", "ftms", "web-bluetooth", "cycling", "ecycling", "game", "power-meter", "zwift-play"],
+  "keywords": [
+    "smart-trainer",
+    "ftms",
+    "web-bluetooth",
+    "cycling",
+    "ecycling",
+    "game",
+    "power-meter",
+    "zwift-play"
+  ],
   "scripts": {
     "test": "node --test test/*.test.js",
     "start": "node server/index.mjs",
