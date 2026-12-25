@@ -1,5 +1,5 @@
 // Remembers what one device last said. Used live and to read captures back, so that a replay tests the real thing.
-import { CHANNEL, short, readBike, readPower, cadenceBetween, readHeart, readGear, readKickrButtons, readStagesButtons, readSquareButtons, readTacxButtons, readCycplusButtons, readOpenButtons, readPad } from './signals.js';
+import { CHANNEL, short, readBike, readPower, readCsc, cadenceBetween, readHeart, readGear, readKickrButtons, readStagesButtons, readSquareButtons, readTacxButtons, readCycplusButtons, readOpenButtons, readPad } from './signals.js';
 import { layoutOf } from './bikes.js';
 
 const CRANK_STOPPED = 3000; // ms without a crank turn: the legs are at rest
@@ -24,6 +24,9 @@ export class Reader {
     this.crank = null;
   }
 
+  pedalling(now) { return now - this.pedalledAt < 4000; }
+  pulse(now) { return now - this.beatAt < 5000 ? this.heartRate : null; }
+
   /** Takes in one message received at `now` (ms). Returns what it was about, or null. */
   read(channel, view, now) {
     try { return this.take(short(channel), view, now); } catch (error) { if (error instanceof RangeError) return null; throw error; } // cut short
@@ -39,6 +42,12 @@ export class Reader {
         this.watts = watts; this.pedalledAt = now;
         if (crank) this.turn(crank, now);
         return 'power';
+      }
+      case id.csc: {
+        const crank = readCsc(view);
+        if (!crank) return null;
+        this.turn(crank, now); this.pedalledAt = now;
+        return 'cadence';
       }
       case id.heart:
         this.heartRate = readHeart(view); this.beatAt = now;

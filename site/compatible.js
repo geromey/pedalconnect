@@ -22,11 +22,12 @@ const DEVICES = [
   { key: 'play-new', title: 'Zwift Play, recent firmware', ready: true, gives: 'Buttons, steering, braking', knows: PROOF.published },
   { key: 'ftms', title: 'Other trainers with Bluetooth FTMS', ready: true, gives: 'Power, cadence, slope', knows: 'The Bluetooth standard' },
   { key: 'power', title: 'Other Bluetooth power meters', ready: true, gives: 'Power, cadence', knows: 'The Bluetooth standard' },
+  { key: 'cadence', title: 'Bluetooth cadence sensors (CSC)', ready: true, gives: 'Cadence from crank turns', knows: 'The Bluetooth standard' },
   { key: 'heart', title: 'Bluetooth heart rate straps', ready: true, gives: 'Heart rate', knows: 'The Bluetooth standard' },
   { key: 'ride-new', title: 'Zwift Ride, second version', gives: 'Nothing until Zwift has unlocked it', knows: 'It stays silent for other apps' },
   { key: 'click', title: 'Zwift Click', gives: 'Nothing yet', knows: 'Not looked into' },
   { key: 'plate', title: 'Steering plates, such as the Elite Sterzo', gives: 'Nothing yet', knows: 'Not looked into' },
-  { key: 'speed', title: 'Speed and cadence sensors', gives: 'Nothing yet', knows: 'The Pain Cave records them, but the library does not read them' },
+  { key: 'speed', title: 'Wheel speed sensors', gives: 'Nothing yet', knows: 'The Pain Cave records them, but the library does not read them' },
   { key: 'old', title: 'Trainers without FTMS', gives: 'Power and cadence, if they are also a power meter', knows: 'Each maker has its own language. None is integrated' },
   { key: 'ant', title: 'Devices with ANT+ only', gives: 'Nothing', knows: 'PedalConnect only uses Bluetooth' },
 ];

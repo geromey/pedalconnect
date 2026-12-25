@@ -10,6 +10,8 @@ The most useful contribution is a capture of a device that is not listed as ridd
 4. On the last step, fill in the model. For an unknown device, add a note before each action: "left button", "100 W on the display".
 5. Check the content with **Read it here**, then click **Send my results**. That is enough: the recording reaches the project and is not public.
 
+For a cadence sensor or heart rate strap, check the live readings and go straight to **Finish**. Use **Email (optional)** if you want to hear when your device is supported. The address stays out of the recording. Never put contact details in notes or remarks.
+
 To discuss it, **Save it as a file** and attach the file to an [issue](https://github.com/geromey/pedalconnect/issues). It then becomes public.
 
 A capture holds no heart rate, and serial numbers are removed from device names. An unknown device may still send something that identifies it: check before you share.

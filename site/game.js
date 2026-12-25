@@ -32,7 +32,7 @@ let sim = null, chosen = null;
 $('real').onclick = () => ride.add();
 $('fake').onclick = async () => {
   sim ??= createSimulator({ choose: () => sim.devices[chosen] });
-  for (chosen of ['trainer', 'controllers']) if (!ride.devices.some((d) => d.bluetooth === sim.devices[chosen])) await ride.add({ bluetooth: sim.bluetooth });
+  for (chosen of ['trainer', 'controllers', 'strap']) if (!ride.devices.some((d) => d.bluetooth === sim.devices[chosen])) await ride.add({ bluetooth: sim.bluetooth });
   push();
 };
 const push = () => { if (!sim) return; Object.assign(sim.rider, { watts: +$('simWatts').value, cadence: +$('simCadence').value }); $('simWattsShown').textContent = `${$('simWatts').value} W`; $('simCadenceShown').textContent = `${$('simCadence').value} rpm`; };
@@ -49,7 +49,7 @@ ride.on('change', () => {
   $('real').disabled = ride.adding || !ride.supported; $('fake').disabled = ride.adding;
   $('sim').hidden = !sim || !ride.devices.some((d) => d.bluetooth === sim.devices.trainer);
   const lost = ride.devices.find((d) => !d.connected);
-  $('message').textContent = lost ? `${lost.name} is lost. Trying again…` : ride.message || (ride.devices.length ? `Connected: ${ride.devices.map((d) => d.name).join(', ')}.` : ride.supported ? '' : 'This browser cannot use Bluetooth. Use Chrome or Edge to connect a trainer.');
+  $('message').textContent = lost ? `${lost.name} is lost. Trying again…` : ride.message || (ride.devices.length ? `Connected: ${ride.devices.map((d) => d.name).join(', ')}.` : ride.supported ? '' : 'This browser cannot use Bluetooth. Use Chrome or Edge to connect a device.');
 });
 ride.emit('change');
 createPanel(ride, $('panel'));
@@ -101,10 +101,14 @@ let last = performance.now(), wrote = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const seconds = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now;
-  const { watts, cadence, brake } = ride.read(), slope = slopeAt(motion.distance);
+  const { watts, cadence, heartRate, brake } = ride.read(), slope = slopeAt(motion.distance);
   ride.setSlope(ride.devices.length ? slope : 0, { speed: motion.speed });
-  const moving = motion.speed > 0 || watts > 0 || height > 0 || rings.length;
-  motion.step(seconds, { watts, slope, brake });
+  const powered = !!ride.source, virtual = !powered && (cadence !== null || ride.devices.some((d) => d.kinds.has('csc')));
+  const moving = motion.speed > 0 || watts > 0 || cadence > 0 || height > 0 || rings.length;
+  if (virtual) {
+    motion.speed = (cadence ?? 0) / 60 * 5.9 * (1 - brake); // one virtual gear, metres per pedal turn
+    motion.distance += motion.speed * seconds;
+  } else motion.step(seconds, { watts, slope, brake });
   turned += ((cadence ?? 0) * Math.PI * 2 * seconds) / 60;
   if (rise || height) { height = Math.max(0, height + rise * seconds); rise = height ? rise - 11 * seconds : 0; }
   rough -= seconds;
@@ -114,7 +118,8 @@ function frame(now) {
   if (moving) draw(now);
   if (now - wrote < 250) return; // easier to read
   wrote = now;
-  for (const [id, text] of Object.entries({ watts, cadence: Math.round(cadence ?? 0), slope: slope.toFixed(1), speed: Math.round(motion.speed * 3.6) })) $(id).textContent = text;
+  $('pulse').hidden = heartRate === null;
+  for (const [id, text] of Object.entries({ watts: powered ? watts : '–', cadence: cadence === null ? '–' : Math.round(cadence), bpm: heartRate ?? '–', speedLabel: virtual ? 'Virtual speed' : 'Speed', slope: slope.toFixed(1), speed: Math.round(motion.speed * 3.6) })) $(id).textContent = text;
 }
 requestAnimationFrame(frame);
 document.fonts?.ready.then(() => draw(performance.now()));

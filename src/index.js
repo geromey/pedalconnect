@@ -1,4 +1,4 @@
-// PedalConnect: connects smart trainers, power meters, heart rate straps and controllers to a web game. Start with createRide().
+// PedalConnect: connects smart trainers, power meters, cadence sensors, heart rate straps and controllers to a web game. Start with createRide().
 import { Devices } from './devices.js';
 import { Buttons, LAYOUTS } from './buttons.js';
 import { BIKES, PROOF, findBike } from './bikes.js';
@@ -8,7 +8,6 @@ import { AIR, Motion } from './motion.js';
 export { Motion, LAYOUTS, BIKES, PROOF, findBike };
 export const VERSION = '0.1.0';
 
-const SILENT = 4000, HEART_SILENT = 5000; // ms without news: the values no longer count
 const REAL_RATIO = 34 / 14; // if the player does not say which gear the chain is on
 const clamp = (v, low, high) => Math.max(low, Math.min(high, v));
 const travel = (v) => clamp((v / 100 - 0.1) / 0.9, 0, 1); // the first tenth of a paddle does nothing
@@ -67,21 +66,21 @@ export class Ride {
   // --- Reading ---
   /** The device whose watts count: a power meter before the trainer, for as long as it speaks. */
   get source() {
-    const now = performance.now(), live = this.devices.filter((d) => now - d.reader.pedalledAt < SILENT && d.reader.watts !== undefined);
+    const now = performance.now(), live = this.devices.filter((d) => d.reader.pedalling(now) && d.reader.watts !== undefined);
     return live.find((d) => d.kinds.has('power')) ?? live[0] ?? null;
   }
   /** Everything a game needs, at this instant:
    *  { pedals: something measures the pedalling, watts, cadence (null: not measured), heartRate (or null), steer -1..1, brake 0..1, gear (or null) } */
   read() {
     const now = performance.now(), { source } = this;
-    const fresh = this.devices.map((d) => d.reader).filter((r) => now - r.pedalledAt < SILENT);
+    const fresh = this.devices.map((d) => d.reader).filter((r) => r.pedalling(now));
     const pull = (pick) => Math.max(0, ...this.devices.map((d) => travel(pick(d.reader.paddles))));
     const { buttons } = this, amount = (key) => this.devices.reduce((sum, d) => sum + d.reader[key], 0);
     return {
-      pedals: this.devices.some((d) => d.kinds.has('trainer') || d.kinds.has('power')),
+      pedals: this.devices.some((d) => d.kinds.has('trainer') || d.kinds.has('power') || d.reader.cadence !== undefined),
       watts: Math.max(0, source?.reader.watts ?? 0),
       cadence: source?.reader.cadence ?? fresh.find((r) => r.cadence !== undefined)?.cadence ?? null,
-      heartRate: this.devices.find((d) => d.reader.heartRate && now - d.reader.beatAt < HEART_SILENT)?.reader.heartRate ?? null,
+      heartRate: this.devices.find((d) => d.reader.pulse(now))?.reader.heartRate ?? null,
       steer: clamp(pull((p) => p.R) - pull((p) => -p.L) + amount('steer') + buttons.level('right', 0.4, 0.5) - buttons.level('left', 0.4, 0.5), -1, 1),
       brake: Math.min(1, Math.max(pull((p) => p.L), pull((p) => -p.R), amount('brake'), buttons.level('brake', 0.2, 0.6))),
       gear: this.gear,

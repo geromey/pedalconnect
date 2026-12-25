@@ -5,9 +5,9 @@ import { Trainer } from './trainer.js';
 import { BIKES, bikeOf, findBike, layoutOf } from './bikes.js';
 
 const NAMES = [...new Set(['KICKR', 'Zwift Play', ...BIKES.flatMap((bike) => bike.names)])]; // devices that may not announce a standard service
-const FILTERS = [...[SERVICE.trainer, SERVICE.power, SERVICE.heart, SERVICE.open].map((id) => ({ services: [id] })), ...NAMES.map((namePrefix) => ({ namePrefix }))];
-// Only asked for when exploring an unknown device: battery, speed and cadence, Tacx
-const OTHERS = [0x180f, 0x1816, '6e40fec1-b5a3-f393-e0a9-e50e24dcca9e'];
+const FILTERS = [...[SERVICE.trainer, SERVICE.power, SERVICE.csc, SERVICE.heart, SERVICE.open].map((id) => ({ services: [id] })), ...NAMES.map((namePrefix) => ({ namePrefix }))];
+// Only asked for when exploring an unknown device: battery, Tacx
+const OTHERS = [0x180f, '6e40fec1-b5a3-f393-e0a9-e50e24dcca9e'];
 // Services that only serve for buttons, looked for on every device
 const BUTTONS = { wahoo: CHANNEL.wahooButtons, stages: CHANNEL.stagesButtons, elite: CHANNEL.eliteButtons, tacx: CHANNEL.tacxButtons, open: CHANNEL.openButtons };
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -17,7 +17,7 @@ export class Device {
     this.bluetooth = bluetooth; // the browser's BluetoothDevice
     this.id = id;
     this.name = bluetooth.name || 'Unnamed device';
-    this.kinds = new Set(); // 'trainer', 'power', 'heart', 'buttons', 'gear'
+    this.kinds = new Set(); // 'trainer', 'power', 'csc', 'heart', 'buttons', 'gear'
     this.connected = false;
     this.notes = []; // what did not work
     this.services = null; // when exploring: { service: { channel: [properties] } }
@@ -133,7 +133,10 @@ export class Devices {
         device.trainer = trainer;
       } catch (error) { if (!gatt.connected) throw error; device.notes.push(`No resistance: ${error.message}`); }
       await part('gear', SERVICE.wahoo, (s) => listen(s, CHANNEL.wahooGears));
-    } else await part('power', SERVICE.power, (s) => listen(s, CHANNEL.power)); // a trainer repeats its watts as a power meter: once is enough
+    } else if (!await part('power', SERVICE.power, (s) => listen(s, CHANNEL.power))) {
+      // Use one stream per device so duplicate crank counters never mix.
+      await part('csc', SERVICE.csc, (s) => listen(s, CHANNEL.csc));
+    }
     await part('heart', SERVICE.heart, (s) => listen(s, CHANNEL.heart));
     for (const [name, channel] of Object.entries(BUTTONS)) await buttons(name, SERVICE[name], (s) => listen(s, channel));
     // Other devices have these two services for something else: a trainer with virtual gears has the first, and greeting it could change how it works

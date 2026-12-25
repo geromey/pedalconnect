@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PedalConnect: smart trainers for web games</title>
-<meta name="description" content="Open-source JavaScript library that connects smart trainers, power meters, heart rate straps and controllers to web games.">
+<meta name="description" content="Open-source JavaScript library that connects smart trainers, power meters, cadence sensors, heart rate straps and controllers to web games.">
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -18,19 +18,20 @@
     <div class="wrap lede">
       <h1>Pedal inside any web game</h1>
       <div>
-        <p>PedalConnect links smart trainers, power meters and controllers to games that run in the browser. Try it on this road.</p>
-        <div class="row"><button class="button main" id="real">Connect a trainer</button><button class="button" id="fake">Ride without one</button></div>
+        <p>PedalConnect links smart trainers, power meters, cadence sensors, heart rate straps and controllers to games that run in the browser. Try it on this road.</p>
+        <div class="row"><button class="button main" id="real">Connect a device</button><button class="button" id="fake">Try the simulator</button></div>
         <p id="message" role="status"></p>
       </div>
     </div>
     <canvas id="profile" role="img" aria-label="Side view of a hilly road with a cyclist. The road is yellow where it is gentle, orange then red where it is steep."></canvas>
     <div class="road"><div class="wrap">
       <dl class="stones">
-        <div class="stone"><dt>Power</dt><dd><span id="watts">0</span> <small>W</small></dd></div>
-        <div class="stone"><dt>Cadence</dt><dd><span id="cadence">0</span> <small>rpm</small></dd></div>
+        <div class="stone"><dt>Power</dt><dd><span id="watts">–</span> <small>W</small></dd></div>
+        <div class="stone"><dt>Cadence</dt><dd><span id="cadence">–</span> <small>rpm</small></dd></div>
         <div class="stone"><dt>Slope</dt><dd><span id="slope">0.0</span> <small>%</small></dd></div>
-        <div class="stone"><dt>Speed</dt><dd><span id="speed">0</span> <small>km/h</small></dd></div>
+        <div class="stone"><dt id="speedLabel">Speed</dt><dd><span id="speed">0</span> <small>km/h</small></dd></div>
         <div class="stone"><dt>Clean hops</dt><dd><span id="hops">0</span></dd></div>
+        <div class="stone" id="pulse" hidden><dt>Heart rate</dt><dd><span id="bpm">–</span> <small>bpm</small></dd></div>
       </dl>
       <div class="dock row" id="sim" hidden>
         <label>Your power <input type="range" id="simWatts" min="0" max="450" step="10" value="200"><output id="simWattsShown">200 W</output></label>
@@ -79,7 +80,7 @@ function frame() {
 
   <section class="band" id="devices"><div class="wrap">
     <h2>Devices</h2>
-    <p>PedalConnect is a beta. It reads trainers, smart bikes, power meters, heart rate straps and controllers, and the first ones have been tested for real.</p>
+    <p>PedalConnect is a beta. It reads trainers, smart bikes, power meters, cadence sensors, heart rate straps and controllers, and the first ones have been tested for real.</p>
     <p class="row"><a class="button" href="compatible.html">See what is compatible</a><a class="button" href="bikes.html">Test the buttons of a smart bike</a></p>
     <p>It needs Chrome or Edge, on a computer or an Android phone. Safari and Firefox do not give web pages access to Bluetooth.</p>
   </div></section>

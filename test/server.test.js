@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createStore, answerCaptures } from '../server/captures.mjs';
@@ -20,6 +20,23 @@ test('recordings: sent, replaced, deleted, and nothing else', async (t) => {
   assert.deepEqual([capture.devices[0].name, capture.devices[0].owner, capture.extra], ['KICKR BIKE SHIFT …', undefined, undefined], 'cleaned');
   assert.equal(capture.events.length, 1, 'no heart rate'); assert(!(await readFile(join(folder, `${id}.key`), 'utf8')).includes(key), 'the key itself is not kept');
 
+  const path = `${id}/contact`, email = 'rider+test@example.org', address = join(folder, `${id}.email`);
+  assert.equal((await call('GET', path, undefined, key))[0], 405);
+  assert.equal((await call('PUT', path, { email }, 'wrong'))[0], 403);
+  for (const bad of [null, 123, 'bad', 'two@@example.org', 'a@example.org\nb@example.org', 'a'.repeat(250) + '@example.org']) {
+    assert.equal((await call('PUT', path, { email: bad }, key))[0], 400);
+  }
+  assert.equal((await readdir(folder)).length, 2);
+  assert.deepEqual(await call('PUT', path, { email }, key), [200, { saved: true }]);
+  assert.equal((await stat(address)).mode & 0o777, 0o600);
+  assert.equal((await call('PUT', id, { ...CAPTURE, email, events: [[0, 'd1', '2AD2', '4102c80078'], [1, 'd1', '2A37', '0078']] }, key))[0], 200);
+  assert.deepEqual((await kept()).events, [[0, 'd1', '2AD2', '4100c800']]);
+  assert(!JSON.stringify(await kept()).includes(email));
+  assert.equal(await readFile(address, 'utf8'), email);
+  assert.equal((await call('PUT', path, { email: '' }, key))[0], 200);
+  await assert.rejects(readFile(address), { code: 'ENOENT' });
+  assert.equal((await call('PUT', path, { email }, key))[0], 200);
+
   assert.equal((await call('PUT', id, { ...CAPTURE, model: 'Other' }, 'wrong'))[0], 403); assert.equal((await kept()).model, 'Bike');
   assert.equal((await call('PUT', id, { ...CAPTURE, model: 'Better' }, key))[0], 200); assert.equal((await kept()).model, 'Better');
   assert.equal((await call('PUT', id, '{"format":"x"}', key))[0], 400); assert.equal((await kept()).model, 'Better');
@@ -29,4 +46,25 @@ test('recordings: sent, replaced, deleted, and nothing else', async (t) => {
   assert.equal((await call('DELETE', id, undefined, 'wrong'))[0], 403); assert.equal((await call('DELETE', id, undefined, key))[0], 200);
   assert.deepEqual(await readdir(folder), []);
   await assert.rejects(createStore(folder, { full: -1 }).add(JSON.stringify(CAPTURE)), /no room/);
+});
+
+test('only an explicit submission updates the notification address', async (t) => {
+  const { Sender } = await import('../site/send.js');
+  const sender = new Sender(() => {}), sent = [], text = () => JSON.stringify(CAPTURE);
+  t.mock.method(globalThis, 'fetch', async (url, { method, body }) => {
+    sent.push({ url, method, body });
+    return Response.json(method === 'POST' ? { id: 'one', key: 'secret' } : {});
+  });
+  const email = 'rider@example.org';
+  await sender.send(text);
+  await sender.send(text, '');
+  await sender.send(text, email);
+  await sender.send(text);
+  assert(sender.contactSaved);
+  await sender.send(text, '');
+  assert(!sender.contactSaved);
+  const contacts = sent.filter((s) => s.url.endsWith('/contact'));
+  assert.deepEqual(contacts.map((s) => JSON.parse(s.body)), [{ email }, { email: '' }]);
+  assert(sent.every((s) => s.url.endsWith('/contact') || s.body === text()));
+  assert(!JSON.stringify(sender.sent).includes(email));
 });

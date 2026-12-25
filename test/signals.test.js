@@ -27,6 +27,19 @@ test('power meter', () => {
   assert.equal(cadenceBetween({ turns: 65535, time: 65000 }, { turns: 0, time: 65000 + 683 - 65536 }).toFixed(0), '90', 'both counters wrap around');
 });
 
+test('CSC reads crank turns with or without the wheel fields', () => {
+  const reader = new Reader(), say = (hex, now) => reader.read('2a5b', view(hex), now);
+  assert.equal(say('01 01 00 00 00 00 00', 0), null, 'wheel only');
+  assert.equal(say('03 01 00', 0), null, 'cut short');
+  assert.equal(reader.cadence, undefined);
+  assert.equal(say('02 fe ff 00 f8', 0), 'cadence');
+  say('03 10 00 00 00 23 00 ff ff 00 fc', 1000);
+  say('02 00 00 00 00', 2000);
+  assert.equal(reader.cadence, 60, 'both counters wrapped');
+  say('02 00 00 00 00', 5500);
+  assert.equal(reader.cadence, 0);
+});
+
 test('heart rate', () => {
   assert.equal(readHeart(view('00 48')), 72);
   assert.equal(readHeart(view('01 2c 01')), 300);

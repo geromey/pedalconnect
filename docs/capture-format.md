@@ -11,4 +11,4 @@ A JSON file, one event per line, made by `Recorder` and read by `readCapture`.
 | `notes` | `{ t, text, … }`: what the rider was asked to do, and the results |
 | `events` | `[seconds, device, channel, bytes in hexadecimal]`, with a fifth element `"sent"` for a command to the device |
 
-Times are in seconds since the start. Heart rate (`2a37`) is left out by default, and always by the Pain Cave.
+Times are in seconds since the start. Standalone cadence samples come from crank turns in CSC Measurement (`2a5b`). They have no watts. Heart rate notifications (`2a37`) and the heart rate field in Indoor Bike Data (`2ad2`) are left out by default, and always by the Pain Cave. The optional notification email is never part of a recording.

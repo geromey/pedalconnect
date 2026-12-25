@@ -96,14 +96,21 @@ export function createSimulator({ choose = (devices) => devices[0] } = {}) {
     d.channels[ids.wahooGears].started = () => setTimeout(() => d.channels[ids.wahooGears].say([7, 0, 1, 2, 2, 13]), 5); // a recorded gear
   });
 
-  let turns = 0, sent = { turns: 0, time: 0 }, clock = 0;
+  function crank() {
+    let turns = 0, sent = { turns: 0, time: 0 }, clock = 0;
+    return (seconds) => {
+      const before = turns;
+      turns += (rider.cadence / 60) * seconds; clock += seconds;
+      if (Math.floor(turns) > Math.floor(before)) sent = { turns: Math.floor(turns) & 0xffff, time: Math.round((clock - ((turns % 1) * 60) / rider.cadence) * 1024) & 0xffff };
+      return [low(sent.turns), high(sent.turns), low(sent.time), high(sent.time)];
+    };
+  }
+  const pedalTurns = crank(), sensorTurns = crank();
   const pedals = new SimDevice('Simulated pedals', { [service.power]: { [ids.power]: null } }, (seconds) => {
-    const before = turns;
-    turns += (rider.cadence / 60) * seconds; clock += seconds;
-    if (Math.floor(turns) > Math.floor(before)) sent = { turns: Math.floor(turns) & 0xffff, time: Math.round((clock - ((turns % 1) * 60) / rider.cadence) * 1024) & 0xffff };
     const watts = Math.round(rider.watts * 1.02); // before the losses of the chain
-    pedals.channels[ids.power].say([0x23, 0, low(watts), high(watts), 0x64, low(sent.turns), high(sent.turns), low(sent.time), high(sent.time)]);
+    pedals.channels[ids.power].say([0x23, 0, low(watts), high(watts), 0x64, ...pedalTurns(seconds)]);
   });
+  const cadence = new SimDevice('Simulated cadence sensor', { [service.csc]: { [ids.csc]: null } }, (seconds) => cadence.channels[ids.csc].say([2, ...sensorTurns(seconds)]));
   const strap = new SimDevice('Simulated heart rate strap', { [service.heart]: { [ids.heart]: null } }, () => strap.channels[ids.heart].say([0x06, Math.round(rider.heartRate)]));
 
   let greeted = false;
@@ -121,7 +128,7 @@ export function createSimulator({ choose = (devices) => devices[0] } = {}) {
   const square = new SimDevice('SQUARE (simulated)', { [service.elite]: { [ids.eliteButtons]: null } });
   const [t7left, t7right] = ['L', 'R'].map((side) => new SimDevice(`T7H-${side} (simulated)`, { [service.serial]: { [ids.serial]: null } }));
 
-  const devices = { trainer, bike, pedals, strap, controllers, ride: frame, muov, 'kickr-pro': pro, sb20, sb200, tacx, square, 't7-left': t7left, 't7-right': t7right };
+  const devices = { trainer, bike, pedals, cadence, strap, controllers, ride: frame, muov, 'kickr-pro': pro, sb20, sb200, tacx, square, 't7-left': t7left, 't7-right': t7right };
   const held = {}, mask = (names) => [...names].reduce((sum, bit) => sum + 2 ** bit, 0);
   const varint = (n) => { const out = []; do { out.push((n % 128) | (n > 127 ? 128 : 0)); n = Math.floor(n / 128); } while (n); return out; };
   const sayRide = () => { for (const d of [frame, muov]) if (d.greeted) d.channels[ids.zwiftButtons].say([0x23, 8, ...varint(2 ** 32 - 1 - mask([...(held.ride ?? [])].map((name) => ZWIFT_BITS[name]))), ...['L', 'R'].flatMap((side, i) => { const value = zigzag(pads.play[side]); return [0x1a, 3 + value.length, 8, i, 0x10, ...value]; })]); };

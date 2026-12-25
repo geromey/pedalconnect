@@ -15,24 +15,35 @@ export class Sender {
   /** changed() is called whenever `state` changes: 'nothing', 'sending', 'sent' or 'failed' (see `error`). */
   constructor(changed) { this.changed = changed; this.renew(); }
   /** The next recording is another one. */
-  renew() { this.current = null; this.state = 'nothing'; this.error = ''; this.queue = Promise.resolve(); }
+  renew() { this.current = null; this.contactSaved = false; this.contactError = ''; this.state = 'nothing'; this.error = ''; this.queue = Promise.resolve(); }
   set(state, error = '') { this.state = state; this.error = error; this.changed(); }
   /** text() gives the recording as it is when its turn comes. */
-  send(text) {
+  send(text, email) {
     return this.queue = this.queue.then(async () => {
       this.set('sending');
       try {
         if (this.current) await call('PUT', `/${this.current.id}`, text(), this.current.key);
         else { this.current = await call('POST', '', text()); keep([...load(), { ...this.current, date: new Date().toISOString().slice(0, 10) }]); }
+        // Only the final form can request or withdraw a notification.
+        if (email !== undefined && (email || this.contactSaved || this.contactError)) {
+          try {
+            await call('PUT', `/${this.current.id}/contact`, JSON.stringify({ email }), this.current.key);
+            this.contactSaved = !!email; this.contactError = '';
+          } catch (error) { this.contactError = error.message; }
+        }
         this.set('sent');
       } catch (error) { this.set('failed', error.message); }
     });
   }
   /** Every recording sent from this browser */
-  get sent() { return load(); }
+  get sent() {
+    const list = load();
+    if (this.current && !list.some((s) => s.id === this.current.id)) list.push(this.current); // storage may be disabled
+    return list;
+  }
   async forget() {
     await this.queue;
-    for (const { id, key } of load()) { await call('DELETE', `/${id}`, undefined, key).catch((e) => { if (e.status !== 404) throw e; }); keep(load().filter((s) => s.id !== id)); }
+    for (const { id, key } of this.sent) { await call('DELETE', `/${id}`, undefined, key).catch((e) => { if (e.status !== 404) throw e; }); keep(load().filter((s) => s.id !== id)); }
     this.renew(); this.changed();
   }
 }

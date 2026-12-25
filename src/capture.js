@@ -4,7 +4,7 @@ import { Reader } from './reader.js';
 import { bikeOf, findBike } from './bikes.js';
 
 export const FORMAT = 'pedalconnect-capture', FORMAT_VERSION = 1;
-const HEART = short(CHANNEL.heart), CONTROL = short(CHANNEL.control), BIKE = short(CHANNEL.bikeData), POWER = short(CHANNEL.power);
+const HEART = short(CHANNEL.heart), CONTROL = short(CHANNEL.control), BIKE = short(CHANNEL.bikeData), POWER = short(CHANNEL.power), CSC = short(CHANNEL.csc);
 
 export const toHex = (bytes) => [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
 export const fromHex = (text) => Uint8Array.from(text.match(/../g) ?? [], (pair) => parseInt(pair, 16));
@@ -13,15 +13,29 @@ const viewOf = (hex) => new DataView(fromHex(hex).buffer);
 /** Device names often end with a serial number, which identifies the owner's device. */
 export const anonymous = (name) => name.replace(/(\b[0-9A-F]{4,}|\d[0-9A-F]{3,})[LR]?$/i, '…');
 
+/** A trainer can include heart rate in Indoor Bike Data, even without a separate strap. */
+export function withoutHeart(channel, hex) {
+  const id = short(channel);
+  if (id === HEART) return null;
+  if (id !== BIKE || !(parseInt(hex.slice(2, 4), 16) & 2)) return hex;
+  const bytes = fromHex(hex), flags = bytes[0] | (bytes[1] << 8);
+  let i = flags & 1 ? 2 : 4; // flags and optional speed
+  for (const [bit, size] of [2, 2, 2, 3, 2, 2, 2, 5].entries()) if (flags & (2 << bit)) i += size;
+  if (i >= bytes.length) return null; // truncated
+  bytes[1] &= ~2;
+  return toHex(bytes.subarray(0, i)) + hex.slice((i + 1) * 2);
+}
+
 /** Starts at once. Heart rate is health data: it is left out unless asked for. */
 export class Recorder {
   constructor(ride, { heartRate = false } = {}) {
     this.ride = ride; this.start = performance.now();
     this.events = []; this.notes = []; this.seen = new Map();
     this.stopListening = ride.on('frame', ({ device, channel, bytes, out }) => {
-      if (channel === HEART && !heartRate) return;
+      const hex = heartRate ? toHex(bytes) : withoutHeart(channel, toHex(bytes));
+      if (hex === null) return;
       this.seen.set(device.id, device);
-      this.events.push([this.now(), device.id, channel, toHex(bytes), ...(out ? ['sent'] : [])]);
+      this.events.push([this.now(), device.id, channel, hex, ...(out ? ['sent'] : [])]);
     });
   }
   /** Seconds since the start */
@@ -63,6 +77,7 @@ export function readCapture(text) {
 export function decodeCapture({ devices, events }) {
   const out = { devices: {}, slopes: [] }, readers = {};
   const trainers = new Set(events.filter((e) => e[2] === BIKE).map((e) => e[1]));
+  const powered = new Set(events.filter((e) => e[2] === POWER || e[2] === BIKE).map((e) => e[1]));
   for (const { id, name, kinds, bike } of devices) { out.devices[id] = { name, kinds, samples: [], heart: [], buttons: [] }; readers[id] = new Reader(bikeOf(bike) ?? findBike(name)); }
   for (const [t, id, channel, hex, sent] of events) {
     const reader = readers[id], device = out.devices[id];
@@ -70,8 +85,9 @@ export function decodeCapture({ devices, events }) {
     const view = viewOf(hex);
     if (sent) { if (channel === CONTROL && view.byteLength >= 5 && view.getUint8(0) === 0x11) out.slopes.push({ t, device: id, slope: view.getInt16(3, true) / 100 }); continue; }
     if (channel === POWER && trainers.has(id)) continue; // a trainer repeats its watts there
+    if (channel === CSC && powered.has(id)) continue;
     const before = new Set(reader.down), kind = reader.read(channel, view, t * 1000);
-    if (kind === 'trainer' || kind === 'power') device.samples.push({ t, watts: reader.watts, cadence: reader.cadence, speed: reader.speed });
+    if (kind === 'trainer' || kind === 'power' || kind === 'cadence') device.samples.push({ t, watts: reader.watts, cadence: reader.cadence, speed: reader.speed });
     if (kind === 'heart') device.heart.push({ t, heartRate: reader.heartRate });
     for (const b of before) if (!reader.down.has(b)) device.buttons.push({ t, id: b, down: false });
     for (const b of reader.down) if (!before.has(b)) device.buttons.push({ t, id: b, down: true });

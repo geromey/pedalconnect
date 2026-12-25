@@ -10,12 +10,12 @@ const wahoo = (n) => `a026${n}-0a7d-4ab3-97fa-f1500f9feb8b`;
 const zwift = (n) => `0000000${n}-19ca-4651-86e5-fa29dcdd09d1`;
 
 export const SERVICE = {
-  trainer: 0x1826, power: 0x1818, heart: 0x180d, wahoo: wahoo('ee0d'), zwift: 0xfc82, zwiftOld: zwift(1),
+  trainer: 0x1826, power: 0x1818, csc: 0x1816, heart: 0x180d, wahoo: wahoo('ee0d'), zwift: 0xfc82, zwiftOld: zwift(1),
   stages: '0c46be5f-9c22-48ff-ae0e-c6eae1a2f4e5', elite: '347b0001-7635-408b-8918-8ff3949ce592', tacx: 'fe031000-17d0-470a-8798-4ad3e1c1f35b', open: 'd273f680-d548-419d-b9d1-fa0472345229',
   serial: '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
 };
 export const CHANNEL = {
-  bikeData: 0x2ad2, control: 0x2ad9, power: 0x2a63, heart: 0x2a37,
+  bikeData: 0x2ad2, control: 0x2ad9, power: 0x2a63, csc: 0x2a5b, heart: 0x2a37,
   wahooButtons: wahoo('e03c'), wahooGears: wahoo('e03a'),
   zwiftButtons: zwift(2), zwiftSend: zwift(3), zwiftAnswers: zwift(4),
   stagesButtons: '0c46be60-9c22-48ff-ae0e-c6eae1a2f4e5', eliteButtons: '347b0043-7635-408b-8918-8ff3949ce592', tacxButtons: 'fe031004-17d0-470a-8798-4ad3e1c1f35b', openButtons: 'd273f681-d548-419d-b9d1-fa0472345229',
@@ -45,6 +45,12 @@ export function readPower(view) {
   if (flags & 16) i += 6; // wheel turns
   if (flags & 32) out.crank = { turns: view.getUint16(i, true), time: view.getUint16(i + 2, true) };
   return out;
+}
+
+/** Cycling Speed and Cadence, 2a5b. Wheel turns alone say nothing about the pedals. */
+export function readCsc(view) {
+  const flags = view.getUint8(0), i = flags & 1 ? 7 : 1;
+  return flags & 2 ? { turns: view.getUint16(i, true), time: view.getUint16(i + 2, true) } : null;
 }
 
 /** Cadence between two crank readings. Both 16-bit counters start again after 65535. */

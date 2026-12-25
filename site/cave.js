@@ -13,6 +13,7 @@ const ride = createRide({ storage: null, controls: ['brake'] }); // no player se
 const one = (n) => (Number.isFinite(n) ? n.toFixed(1) : '–'), whole = (n) => (Number.isFinite(n) ? String(Math.round(n)) : '–');
 const button = (text, onclick, more = {}) => el('button', { type: 'button', className: 'button', textContent: text, onclick, ...more });
 const form = { model: '', firmware: '', remarks: '' }, results = {};
+let email = ''; // Only in memory. Never part of the recording.
 let recorder = null, sim = null, simulated = false, running = null, agreed = null, at = 'start';
 
 const powered = () => ride.devices.filter((d) => d.kinds.has('trainer') || d.kinds.has('power'));
@@ -23,7 +24,7 @@ const average = (list, key) => list.reduce((sum, s) => sum + (s[key] ?? 0), 0) /
 // --- Sending ---
 const sender = new Sender(() => drawSending());
 const text = () => writeCapture(recorder.capture({ library: VERSION, simulated: simulated || undefined, date: new Date().toISOString().slice(0, 10), browser: navigator.userAgent, model: form.model, firmware: form.firmware, remarks: form.remarks }));
-const share = () => (agreed && recorder ? sender.send(text) : null);
+const share = (contact) => (agreed && recorder ? sender.send(text, contact) : null);
 function drawSending() {
   $('sending').textContent = agreed === null ? '' : !agreed ? 'Your results stay on this computer.' : { nothing: 'Your results are sent after each test.', sending: 'Sending…', sent: 'Results sent. Thank you!', failed: `Not sent: ${sender.error} The recording is still here.` }[sender.state];
   if (at === 'finish') drawShared();
@@ -187,15 +188,15 @@ function go(key) {
 
 function drawStart() {
   const start = (yes) => { agreed = yes; drawSending(); go('devices'); };
-  return [el('p', {}, 'Test your trainer, pedals or controllers, one step at a time. Count five to ten minutes.'), el('p', {}, 'Your results help PedalConnect support more devices. They can be sent to us after each test.'),
-    el('ul', {}, el('li', {}, 'Sent: what your devices say (power, cadence, speed, buttons), the test results, the model and remarks you type, and your browser’s version.'), el('li', {}, 'Never sent: your name, your heart rate, or the serial number in a device’s name.'), el('li', {}, 'You can read it all before the end, and delete it from this page later.')),
+  return [el('p', {}, 'Check a cadence sensor or heart rate strap live, or test a trainer, pedals or controllers in five to ten minutes.'), el('p', {}, 'Your results help PedalConnect support more devices. They can be sent to us after each test.'),
+    el('ul', {}, el('li', {}, 'Sent: what your devices say (power, cadence, speed, buttons), the test results, the model and remarks you type, and your browser’s version.'), el('li', {}, 'Never sent: your name, your heart rate, or the serial number in a device’s name.'), el('li', {}, 'At Finish you can request an email when your device is supported. We keep the address separately and delete it with your results.'), el('li', {}, 'You can read it all before the end, and delete it from this page later.')),
     el('div', { className: 'row' }, button('Start and send my results', () => start(true), { className: 'button main' }), button('Start without sending', () => start(false))),
     ...(sender.sent.length ? [el('p', {}, `This browser has already sent ${sender.sent.length} recording${sender.sent.length === 1 ? '' : 's'}. `, button('Delete what I sent', forget))] : []), opener()];
 }
 const add = async (options) => { recorder ??= new Recorder(ride); await ride.add(options); if (!ride.devices.length && !recorder.events.length) { recorder.stop(); recorder = null; } draw(); };
 async function pretend() {
   let next; sim ??= createSimulator({ choose: () => next });
-  for (const name of ['bike', 'pedals']) { next = sim.devices[name]; if (!ride.devices.some((d) => d.bluetooth === next)) { simulated = true; await add({ bluetooth: sim.bluetooth }); } }
+  for (const name of ['bike', 'pedals', 'cadence', 'strap']) { next = sim.devices[name]; if (!ride.devices.some((d) => d.bluetooth === next)) { simulated = true; await add({ bluetooth: sim.bluetooth }); } }
   pedal();
 }
 function drawDevices() {
@@ -204,25 +205,33 @@ function drawDevices() {
     el('ul', { className: 'devices' }, ...devices.map((d) => el('li', {}, el('div', {}, el('strong', {}, d.name), el('small', {}, about(d))), button('Remove', () => ride.remove(d), { ariaLabel: `Remove ${d.name}` })))),
     el('div', { className: 'row' }, button(devices.length ? 'Connect another device' : 'Connect a device', () => add(), { disabled: off, className: devices.length ? 'button' : 'button main' }), button('My device is not in the list', () => add({ explore: true }), { disabled: off }), button('Try with simulated devices', pretend, { disabled: ride.adding })),
     el('p', { role: 'status' }, !ride.supported ? 'This browser cannot use Bluetooth. Use Chrome or Edge on a computer or an Android phone.' : ride.adding ? 'Pick your device in the browser’s list…' : ride.message),
-    el('p', {}, 'Have pedals or controllers too? Connect the trainer first, then each of them.')];
+    devices.some((d) => d.kinds.has('csc') || d.kinds.has('heart'))
+      ? el('p', {}, 'Check the live readings above. Turn the pedals, then stop. Wear your strap to see your heart rate. A dash means no recent reading. You can go straight to Finish.')
+      : el('p', {}, 'Have pedals or controllers too? Connect the trainer first, then each of them.')];
 }
 function drawFinish() {
   const done = STEPS.filter((s) => results[s.key]), note = el('input', { size: 34, ariaLabel: 'Note', placeholder: 'What you are about to do: left button…' });
   return [
-    done.length ? el('ul', {}, ...done.map((s) => el('li', {}, `${s.name}: ${results[s.key].verdict}`))) : el('p', {}, 'No test was completed.'),
+    done.length ? el('ul', {}, ...done.map((s) => el('li', {}, `${s.name}: ${results[s.key].verdict}`))) : el('p', {}, 'You can share the model and describe what you saw in the live readings. Leave out personal details and heart rate values.'),
     el('div', { className: 'fields' }, field('model', 'Brand and model'), field('firmware', 'Firmware version, if you know it'), field('remarks', 'Anything unusual')),
-    el('div', { id: 'shared' }),
+    el('form', { onsubmit: (e) => { e.preventDefault(); agreed = true; share($('email').value.trim()); } },
+      el('div', { className: 'fields' }, el('label', {}, 'Email (optional)', el('input', { id: 'email', type: 'email', maxLength: 254, value: email, autocomplete: 'off', pattern: '.+@.+[.].+', title: 'Enter an address such as rider@example.org', oninput: (e) => { email = e.target.value; } }))),
+      el('p', { id: 'emailHelp' }, 'Enter your email to hear when your device is supported. We store it separately from the recording. To cancel, clear this field and send again.'),
+      el('div', { id: 'shared' })),
     el('details', {}, el('summary', {}, 'The recording itself'), el('div', { className: 'row' }, button('Read it here', () => { $('preview').textContent = text(); $('preview').hidden = false; }), button('Save it as a file', save)), el('form', { className: 'row', onsubmit: (e) => { e.preventDefault(); if (note.value.trim()) { recorder.note(note.value.trim()); note.value = ''; note.placeholder = 'Note added'; } } }, note, el('button', { className: 'button' }, 'Add a note')), el('pre', { id: 'preview', tabIndex: 0, hidden: true }))];
 }
 function drawShared() {
   if (!$('shared')) return;
-  const { state } = sender, send = () => { agreed = true; share(); };
-  $('shared').replaceChildren(el('div', { className: 'row' }, button(!agreed ? 'Send my results' : state === 'failed' ? 'Try again' : 'Send these details', send, { className: 'button main', disabled: state === 'sending' }), ...(sender.sent.length ? [button('Delete what I sent', forget)] : [])),
-    el('p', { role: 'status' }, !agreed ? 'Nothing was sent.' : { nothing: 'Nothing was sent yet.', sending: 'Sending…', sent: 'Sent. Thank you! You can close this page.', failed: `Not sent: ${sender.error}` }[state]));
+  const { state, contactError, contactSaved } = sender;
+  $('email').setAttribute('aria-describedby', 'emailHelp');
+  $('email').disabled = state === 'sending';
+  const sent = contactError ? `Results sent. Could not update your email preference. ${contactError}` : contactSaved ? 'Results sent. We’ll email you when your device is supported.' : 'Results sent. Thank you!';
+  $('shared').replaceChildren(el('div', { className: 'row' }, el('button', { type: 'submit', className: 'button main', disabled: state === 'sending' }, !agreed ? 'Send my results' : state === 'failed' || contactError ? 'Try again' : 'Send these details'), ...(sender.sent.length ? [button('Delete what I sent', forget)] : [])),
+    el('p', { role: 'status' }, !agreed ? 'Nothing was sent.' : { nothing: 'Nothing was sent yet.', sending: 'Sending…', sent, failed: `Not sent: ${sender.error}` }[state]));
 }
 async function forget() {
-  if (!confirm('Delete everything this browser has sent to PedalConnect?')) return;
-  try { await sender.forget(); agreed = agreed && false; draw(); drawSending(); } catch (error) { alert(`Not deleted: ${error.message}`); }
+  if (!confirm('Delete all results and notification addresses sent from this browser?')) return;
+  try { await sender.forget(); email = ''; agreed = agreed && false; draw(); drawSending(); } catch (error) { alert(`Not deleted: ${error.message}`); }
 }
 function save() { const url = URL.createObjectURL(new Blob([text()], { type: 'application/json' })); el('a', { href: url, download: `pedalconnect-${(form.model || 'capture').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.json` }).click(); setTimeout(() => URL.revokeObjectURL(url), 60000); }
 function opener() {
@@ -230,8 +239,11 @@ function opener() {
   input.onchange = async () => {
     const file = input.files[0]; if (!file) return;
     try {
-      const capture = readCapture(await file.text()), { devices } = decodeCapture(capture), list = Object.values(devices), sources = list.filter((d) => d.samples.length), all = sources.length >= 2 && comparePower(sources[0].samples, sources[1].samples);
-      out.replaceChildren(...show({ verdict: `${capture.model || 'No model'}${capture.simulated ? ', simulated' : ''}, ${whole((capture.events.at(-1)?.[0] ?? 0) / 60)} min`, table: [['', 'Average, W', 'Highest, W', 'Button presses'], ...list.map((d) => [d.name, d.samples.length ? whole(average(d.samples, 'watts')) : '–', d.samples.length ? whole(d.samples.reduce((m, s) => Math.max(m, s.watts ?? 0), 0)) : '–', String(d.buttons.filter((b) => b.down).length)])] }), ...(all ? show(compared(sources.map((d) => d.name), all)) : []));
+      const capture = readCapture(await file.text()), { devices } = decodeCapture(capture), list = Object.values(devices), sources = list.filter((d) => d.samples.some((s) => s.watts !== undefined)), all = sources.length >= 2 && comparePower(sources[0].samples, sources[1].samples);
+      out.replaceChildren(...show({ verdict: `${capture.model || 'No model'}${capture.simulated ? ', simulated' : ''}, ${whole((capture.events.at(-1)?.[0] ?? 0) / 60)} min`, table: [['', 'Average, W', 'Highest, W', 'Highest, rpm', 'Button presses'], ...list.map((d) => {
+        const watts = d.samples.filter((s) => s.watts !== undefined), highest = (key) => whole(d.samples.reduce((m, s) => Math.max(m, s[key] ?? -Infinity), -Infinity));
+        return [d.name, whole(average(watts, 'watts')), highest('watts'), highest('cadence'), String(d.buttons.filter((b) => b.down).length)];
+      })] }), ...(all ? show(compared(sources.map((d) => d.name), all)) : []));
     } catch (error) { out.replaceChildren(el('p', {}, error.message)); }
   };
   return el('details', {}, el('summary', {}, 'Open a saved recording'), input, out);
@@ -262,7 +274,13 @@ function draw(focus = false) {
 const cells = new Map();
 function fillLive() {
   const now = performance.now();
-  for (const [d, b] of cells) { const r = d.reader, live = now - r.pedalledAt < 4000; b.textContent = d.kinds.has('trainer') || d.kinds.has('power') ? (live ? `${whole(r.watts)} W, ${whole(r.cadence)} rpm` : '–') : d.kinds.has('heart') ? `${r.heartRate ?? '–'} bpm` : 'Ready'; }
+  for (const [d, b] of cells) {
+    const r = d.reader, live = r.pedalling(now), values = [];
+    if (d.kinds.has('trainer') || d.kinds.has('power')) values.push(`${live ? whole(r.watts) : '–'} W`);
+    if (values.length || d.kinds.has('csc')) values.push(`${live ? whole(r.cadence) : '–'} rpm`);
+    if (d.kinds.has('heart')) values.push(`${r.pulse(now) ?? '–'} bpm`);
+    b.textContent = values.join(', ') || 'Ready';
+  }
 }
 function drawLive() {
   cells.clear(); $('live').hidden = !ride.devices.length || at === 'start';

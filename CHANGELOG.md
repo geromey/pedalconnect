@@ -2,6 +2,10 @@
 
 ## 0.1.0, not on npm yet
 
+Standalone Bluetooth CSC sensors now supply cadence to games and replays. The demo uses virtual speed when only cadence is available and shows live heart rate. The Pain Cave shows both readings without a timed test. It removes heart rate from trainer frames as well as strap notifications. Riders can request an email when support is ready. Addresses are kept separately and deleted with the recording.
+
+Tested for this change in December 2026 with simulated devices only. Automated tests cover crank and wheel fields, stopped and silent sensors, replay, heart rate filtering, private email storage, cancellation and deletion. Chrome on Linux at desktop and mobile widths covered virtual speed, the return to measured power, heart rate timeout and the final form. No real cadence sensor or heart rate strap has been tried.
+
 First version: trainers with Bluetooth FTMS, Kickr Bike buttons and gear, power meters, heart rate straps, Zwift controllers, virtual gears, simulator, captures, comparison of two power sources, measure of the resistance, ready-made menu, demo site, hardware tests step by step, recordings sent to the server if the rider agrees.
 
 Smart bikes: a list of 15 models, recognised by name or by service, or chosen by the rider with `ride.choose`. Buttons and steering of the Kickr Bikes, Stages SB20 and SB200, Tacx Neo Bike, Zwift Ride, Elite Square and Cycplus T7. A page to test them, `/bikes.html`. The buttons of the Zwift Ride are now named `ride.…`, no longer `play.…`.

@@ -1,12 +1,13 @@
 // Recordings sent by visitors, one file each. Whoever sent one gets a key, the only way to replace or delete it from outside.
-// Nothing about the visitor is kept: no address, no cookie.
+// An optional notification address lives in a separate private file, never in the recording.
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { anonymous, readCapture, writeCapture } from '../src/capture.js';
+import { anonymous, readCapture, withoutHeart, writeCapture } from '../src/capture.js';
 import { bikeOf } from '../src/bikes.js';
 
 const LARGEST = 8e6, FULL = 1e9, WRITES = 200, HOUR = 3600e3; // bytes for one, bytes for all, writes per address and per hour
+const EMAIL = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i;
 const refuse = (status, message) => Object.assign(new Error(message), { status });
 const digest = (key) => createHash('sha256').update(key).digest();
 const text = (value) => (typeof value === 'string' ? value.slice(0, 300) : '');
@@ -19,12 +20,15 @@ export function clean(source) {
   return {
     format, version, library: text(library), date: text(date), browser: text(browser), model: text(model), firmware: text(firmware), remarks: text(remarks), ...(simulated === true ? { simulated } : {}),
     devices: devices.map(({ id, name, kinds, bike, services }) => ({ id, name: anonymous(name), kinds, ...(bikeOf(bike) ? { bike } : {}), ...(services ? { services } : {}) })),
-    notes, events: events.filter((e) => e[2] !== '2a37'), // never a heart rate
+    notes, events: events.filter((e) => {
+      e[3] = withoutHeart(e[2], e[3]);
+      return e[3] !== null;
+    }),
   };
 }
 
 export function createStore(folder, { full = FULL } = {}) {
-  const file = (id) => join(folder, `${id}.json`), card = (id) => join(folder, `${id}.key`);
+  const file = (id) => join(folder, `${id}.json`), card = (id) => join(folder, `${id}.key`), contact = (id) => join(folder, `${id}.email`);
   const put = async (path, data) => { await writeFile(`${path}.new`, data, { mode: 0o600 }); await rename(`${path}.new`, path); }; // never half a file
   async function room() {
     let used = 0;
@@ -45,7 +49,19 @@ export function createStore(folder, { full = FULL } = {}) {
       return { id, key };
     },
     async replace(id, key, source) { await check(id, key); const capture = clean(source); await room(); await put(file(id), writeCapture(capture)); },
-    async remove(id, key) { await check(id, key); await rm(file(id), { force: true }); await rm(card(id), { force: true }); },
+    async contact(id, key, source) {
+      await check(id, key);
+      let email;
+      try { email = JSON.parse(source)?.email; } catch {}
+      if (email === '') return rm(contact(id), { force: true });
+      if (typeof email !== 'string' || email.length > 254 || !EMAIL.test(email)) throw refuse(400, 'Enter a valid email address.');
+      await room();
+      await put(contact(id), email);
+    },
+    async remove(id, key) {
+      await check(id, key);
+      for (const path of [contact(id), file(id), card(id)]) await rm(path, { force: true });
+    },
   };
 }
 
@@ -67,10 +83,12 @@ export async function answerCaptures(store, request, response, id) {
   const say = (status, body) => response.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(body));
   try {
     const { method } = request, key = (request.headers.authorization ?? '').replace(/^Bearer /, '');
-    if (!(id ? ['PUT', 'DELETE'] : ['POST']).includes(method)) throw refuse(405, 'Not possible.');
+    const contact = id.match(/^([0-9a-f]{24})\/contact$/);
+    if (!(contact ? ['PUT'] : id ? ['PUT', 'DELETE'] : ['POST']).includes(method)) throw refuse(405, 'Not possible.');
     if (method !== 'DELETE' && !/^application\/json\b/.test(request.headers['content-type'] ?? '')) throw refuse(415, 'JSON only.'); // also keeps other sites from posting here
     slow(request.socket.remoteAddress);
     if (method === 'POST') say(201, await store.add(await bodyOf(request)));
+    else if (contact) { await store.contact(contact[1], key, await bodyOf(request)); say(200, { saved: true }); }
     else if (method === 'PUT') { await store.replace(id, key, await bodyOf(request)); say(200, { id }); } else { await store.remove(id, key); say(200, { id }); }
   } catch (error) {
     if (!error.status) console.error('captures:', error.message);

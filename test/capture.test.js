@@ -34,6 +34,26 @@ test('a recorded ride reads back the same, without the heart rate', async () => 
   for (const bad of ['', '{}', '{"format":"pedalconnect-capture","version":9}', '{"format":"pedalconnect-capture","version":1,"devices":[],"notes":[],"events":[[1,"d1","2ad2","<b>"]]}']) assert.throws(() => readCapture(bad));
 });
 
+test('standalone cadence, with no power, reads the same live and on replay', async () => {
+  const { sim, ride } = await ready('cadence', 'strap'), recorder = new Recorder(ride);
+  sim.rider.cadence = 80; await pass(5000);
+  assert.equal(ride.source, null); assert.equal(ride.read().pedals, true);
+  assert.deepEqual([ride.read().watts, ride.read().cadence, ride.read().heartRate], [0, 80, 120]);
+  const { devices } = decodeCapture(recorder.stop());
+  assert.deepEqual(Object.keys(devices), ['d1']);
+  assert.equal(devices.d1.samples.at(-1).cadence, 80);
+  assert.equal(devices.d1.samples.at(-1).watts, undefined);
+  clearInterval(sim.devices.cadence.timer); clearInterval(sim.devices.strap.timer);
+  await pass(4100); assert.equal(ride.read().cadence, null); assert.equal(ride.read().heartRate, 120);
+  await pass(1000); assert.equal(ride.read().heartRate, null);
+});
+
+test('a trainer can include heart rate between power and elapsed time', async () => {
+  const { ride } = await ready('trainer'), recorder = new Recorder(ride);
+  ride.emit('frame', { device: ride.devices[0], channel: '2ad2', bytes: Uint8Array.of(0x41, 0x0a, 200, 0, 120, 45, 0) });
+  assert.equal(recorder.stop().events[0][3], '4108c8002d00');
+});
+
 test('double recording: difference and delay between two power sources', () => {
   const watts = (t) => 150 + 80 * Math.sin(t / 9), a = [], b = [];
   for (let t = 0; t < 120; t += 0.25) { a.push({ t, watts: watts(t) }); b.push({ t: t + 0.1, watts: watts(t - 2) * 0.97 }); }
