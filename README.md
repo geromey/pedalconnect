@@ -11,8 +11,10 @@ npm start      # http://localhost:8080
 ```
 
 - `/`: the presentation, with a small game to ride with a real or a simulated trainer.
-- `/cave.html`: the Pain Cave. It tests your hardware, compares two power sources, measures the resistance and records a capture.
+- `/cave.html`: the Pain Cave. It tests your hardware step by step, compares two power sources and measures the resistance. If the rider agrees, the recording is sent to the server.
 - `/examples/minimal.html`: the smallest game.
+
+Recordings received are kept in `local/captures/`, or in the folder named by `CAPTURES`. `npm run captures` lists them. They cannot be read from outside.
 
 It needs Chrome or Edge, on https or localhost. Safari and Firefox do not give web pages access to Bluetooth.
 

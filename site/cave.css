@@ -1,0 +1,31 @@
+/* The Pain Cave: one step on screen, readable from the saddle. */
+.cave { display: grid; grid-template-columns: 16rem minmax(0, 1fr); gap: 2rem 4rem; padding-top: 1rem; padding-bottom: 5rem; align-items: start; }
+.cave aside { position: sticky; top: 1.5rem; } .cave h1 { font-size: 2.4rem; } .cave h2 { font-size: clamp(2rem, 4vw, 3rem); } .cave h2:focus { outline: none; }
+#steps { list-style: none; margin: 1.25rem 0; padding: 0; }
+#steps button { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 1.9rem 1fr; gap: .8rem; align-items: center; padding: .55rem .6rem; border-radius: 4px; cursor: pointer; } #steps button:focus-visible { outline: 3px solid var(--blue); } #steps button:disabled { cursor: default; color: var(--soft); } #steps small { display: block; color: var(--soft); line-height: 1.25; }
+.mark { width: 1.9rem; height: 1.9rem; display: grid; place-items: center; border: 2px solid var(--soft); border-radius: 50%; font: 700 1.1rem/1 var(--sign); }
+#steps [aria-current] { background: var(--yellow); color: var(--ink); } #steps [aria-current] .mark { border-color: var(--ink); background: var(--ground); } #steps [aria-current] small { color: var(--ink); }
+.ok .mark { background: var(--ink); border-color: var(--ink); color: #fff; } #steps .ok [aria-current] .mark { background: var(--ink); }
+#sending { font-size: .95rem; color: var(--soft); min-height: 3em; }
+#live { display: flex; flex-wrap: wrap; gap: .5rem 2.5rem; padding-bottom: 1rem; margin-bottom: 1.5rem; border-bottom: 1px solid var(--line); } #live b { font: 700 1.5rem/1.1 var(--sign); font-variant-numeric: tabular-nums; } #live small { display: block; color: var(--soft); }
+#step { min-height: 20rem; } #step > p:first-of-type { font-size: 1.15rem; }
+.moves { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--line); } .moves .main { margin-left: auto; font-size: 1.2rem; padding: .95rem 1.8rem; }
+.dock { margin-top: 2.5rem; }
+.devices { list-style: none; padding: 0; margin: 1.5rem 0; } .devices li { display: flex; gap: 1rem; align-items: center; justify-content: space-between; padding: .9rem 0; border-top: 1px solid var(--line); } .devices li:last-child { border-bottom: 1px solid var(--line); } .devices small { display: block; color: var(--soft); }
+
+/* A timed test */
+.phases { list-style: none; margin: 1.5rem 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem; } .phases li { border-top: 6px solid var(--line); padding-top: .5rem; } .phases li.now { border-color: var(--yellow); } .phases li.ok { border-color: var(--ink); } .phases strong { display: block; } .phases small { color: var(--soft); }
+.now-do { background: var(--yellow); border: 2px solid var(--ink); border-radius: 4px; padding: 1.5rem 1.75rem; margin-top: 1.25rem; display: grid; grid-template-columns: 1fr auto; gap: .5rem 2rem; align-items: center; } .now-do strong { font: 700 clamp(2.2rem, 5.5vw, 4rem)/1.05 var(--sign); text-wrap: balance; } .now-do .count { font: 700 clamp(4rem, 11vw, 7rem)/.9 var(--sign); font-variant-numeric: tabular-nums; min-width: 1.1em; text-align: right; } .now-do p { grid-column: 1 / -1; margin: 0; min-height: 1.6em; }
+#step .verdict { font: 700 1.9rem/1.2 var(--sign); margin: 1rem 0 0; }
+
+/* Every button at once */
+.boards { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem 2.5rem; margin-top: 1.25rem; } .boards h3 { margin-bottom: .5rem; } .boards ul { list-style: none; margin: 0; padding: 0; }
+.boards button { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 1.9rem 1fr auto; gap: .8rem; align-items: center; min-height: 3.2rem; padding: .3rem .7rem; border: 2px solid transparent; border-radius: 4px; cursor: pointer; } .boards button:focus-visible { outline: 3px solid var(--blue); } .boards li + li { border-top: 1px solid var(--line); }
+.boards .now button { background: var(--yellow); border-color: var(--ink); font-weight: 600; } .boards .now .mark { border-color: var(--ink); background: var(--ground); } .boards .down .mark { background: var(--blue); border-color: var(--blue); } .boards .bad .mark { border-color: var(--red); color: var(--red); } .boards small { color: var(--soft); } .boards .now small { color: var(--ink); }
+.ask { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem 2rem; align-items: center; background: var(--mist); border-radius: 4px; padding: 1rem 1.25rem; margin-top: 1.25rem; } .ask strong { font: 700 1.8rem/1.1 var(--sign); display: block; } .ask p { margin: .2rem 0 0; }
+
+.chart { position: relative; } .chart canvas { width: 100%; height: 11rem; display: block; } .legend { display: flex; flex-wrap: wrap; gap: .3rem 1.4rem; margin: 1.5rem 0 .5rem; } .legend span::before { content: ''; display: inline-block; width: 1.1rem; height: 3px; margin-right: .5rem; vertical-align: middle; background: var(--c); }
+.tip { position: absolute; top: 0; pointer-events: none; background: var(--ink); color: #fff; border-radius: 4px; padding: .35rem .6rem; font-size: .9rem; white-space: pre; }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem; margin: 1.25rem 0; } .fields label { display: grid; gap: .25rem; } details { margin-top: 1.5rem; } summary { cursor: pointer; font-weight: 600; } details > * + * { margin-top: 1rem; } #preview { max-height: 20rem; overflow: auto; white-space: pre; }
+@media (max-width: 60rem) { .cave { grid-template-columns: minmax(0, 1fr); gap: 1rem; } .cave aside { position: static; } #steps { display: flex; gap: .3rem; overflow-x: auto; margin: 1rem 0 .5rem; } #steps li { flex: none; } #steps button { grid-template-columns: auto; padding: .35rem; } #steps .name { display: none; } #steps [aria-current] { grid-template-columns: auto auto; } #steps [aria-current] .name { display: block; padding-right: .4rem; } #steps small { display: none; } #sending { min-height: 0; margin: .5rem 0; } }
+@media (max-width: 30rem) { .now-do { grid-template-columns: 1fr; } .now-do .count { text-align: left; } .moves .button { flex: 1 1 100%; } }

@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createStore, answerCaptures } from '../server/captures.mjs';
+
+const CAPTURE = { format: 'pedalconnect-capture', version: 1, model: 'Bike', extra: 'no', devices: [{ id: 'd1', name: 'KICKR BIKE SHIFT 1A2B', kinds: ['trainer'], owner: 'me' }], notes: [{ t: 0, text: 'Rest' }], events: [[0.1, 'd1', '2ad2', '4400'], [0.2, 'd1', '2a37', '0048']] };
+
+test('recordings: sent, replaced, deleted, and nothing else', async (t) => {
+  const folder = await mkdtemp(join(tmpdir(), 'pedalconnect-')), store = createStore(folder);
+  const server = http.createServer((q, r) => answerCaptures(store, q, r, q.url.slice(1))); await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  t.after(async () => { server.close(); await rm(folder, { recursive: true }); });
+  const call = async (method, path = '', body, key, type = 'application/json') => { const r = await fetch(`http://127.0.0.1:${server.address().port}/${path}`, { method, body: body && (typeof body === 'string' ? body : JSON.stringify(body)), headers: { 'content-type': type, ...(key ? { authorization: `Bearer ${key}` } : {}) } }); return [r.status, await r.json()]; };
+
+  const [status, { id, key }] = await call('POST', '', CAPTURE); assert.equal(status, 201);
+  const kept = async () => JSON.parse(await readFile(join(folder, `${id}.json`), 'utf8'));
+  let capture = await kept();
+  assert.deepEqual([capture.devices[0].name, capture.devices[0].owner, capture.extra], ['KICKR BIKE SHIFT …', undefined, undefined], 'cleaned');
+  assert.equal(capture.events.length, 1, 'no heart rate'); assert(!(await readFile(join(folder, `${id}.key`), 'utf8')).includes(key), 'the key itself is not kept');
+
+  assert.equal((await call('PUT', id, { ...CAPTURE, model: 'Other' }, 'wrong'))[0], 403); assert.equal((await kept()).model, 'Bike');
+  assert.equal((await call('PUT', id, { ...CAPTURE, model: 'Better' }, key))[0], 200); assert.equal((await kept()).model, 'Better');
+  assert.equal((await call('PUT', id, '{"format":"x"}', key))[0], 400); assert.equal((await kept()).model, 'Better');
+  assert.equal((await call('POST', '', 'nonsense'))[0], 400); assert.equal((await call('POST', '', CAPTURE, null, 'text/plain'))[0], 415);
+  assert.equal((await call('GET', id))[0], 405, 'nobody reads them from outside'); assert.equal((await call('DELETE', '..%2f..%2fetc', undefined, key))[0], 404);
+  assert.equal((await call('POST', '', 'x'.repeat(8.1e6)).catch(() => [413]))[0], 413);
+  assert.equal((await call('DELETE', id, undefined, 'wrong'))[0], 403); assert.equal((await call('DELETE', id, undefined, key))[0], 200);
+  assert.deepEqual(await readdir(folder), []);
+  await assert.rejects(createStore(folder, { full: -1 }).add(JSON.stringify(CAPTURE)), /no room/);
+});

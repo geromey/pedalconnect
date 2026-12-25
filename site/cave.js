@@ -1,53 +1,278 @@
-// The Pain Cave: guided tests of real hardware, and the recording that goes with them.
+// The Pain Cave: tests real hardware one step at a time, records it, and sends the recording if the rider agreed.
 import { createRide, LAYOUTS, VERSION } from './src/index.js';
 import { createSimulator } from './src/simulator.js';
 import { about, el } from './src/panel.js';
 import { Recorder, writeCapture, readCapture, decodeCapture, anonymous } from './src/capture.js';
 import { comparePower, measureSlope } from './src/analysis.js';
-import { REPO } from './config.js';
+import { Sender } from './send.js';
+import './config.js';
 
 const $ = (id) => document.getElementById(id), COLORS = ['#1c63c9', '#d9481c'];
 const ride = createRide({ storage: null, controls: ['brake'] }); // no player settings here: 2% must mean 2%
 const one = (n) => (Number.isFinite(n) ? n.toFixed(1) : '–'), whole = (n) => (Number.isFinite(n) ? String(Math.round(n)) : '–');
-let recorder = null, sim = null, results = {}, running = null;
+const button = (text, onclick, more = {}) => el('button', { type: 'button', className: 'button', textContent: text, onclick, ...more });
+const form = { mass: '85', model: '', firmware: '', remarks: '' }, results = {};
+let recorder = null, sim = null, simulated = false, running = null, agreed = null, at = 'start';
 
-// --- Devices ---
-const add = async (options) => { recorder ??= new Recorder(ride); await ride.add(options); if (!ride.devices.length && !recorder.events.length) recorder = null; draw(); };
-$('add').onclick = () => add(); $('explore').onclick = () => add({ explore: true });
-$('fake').onclick = async () => {
-  let next; sim ??= createSimulator({ choose: () => next });
-  for (const name of ['bike', 'pedals']) { next = sim.devices[name]; if (!ride.devices.some((d) => d.bluetooth === next)) await add({ bluetooth: sim.bluetooth }); }
-  pedal();
-};
-const pedal = () => { if (sim) Object.assign(sim.rider, { watts: +$('simWatts').value, cadence: +$('simCadence').value, holds: $('simHold').checked ? 'cadence' : 'watts' }); };
-$('simWatts').oninput = $('simCadence').oninput = $('simHold').onchange = pedal;
-
-const isSim = () => !!sim && ride.devices.some((d) => Object.values(sim.devices).includes(d.bluetooth));
 const powered = () => ride.devices.filter((d) => d.kinds.has('trainer') || d.kinds.has('power'));
-const values = new Map(); // device -> its three cells
-function draw() {
-  $('add').disabled = $('explore').disabled = ride.adding || !ride.supported || !!running; $('fake').disabled = ride.adding || !!running;
-  $('message').textContent = !ride.supported ? 'This browser cannot use Bluetooth. Use Chrome or Edge on a computer or an Android phone. The simulated devices work everywhere.' : ride.message;
-  values.clear();
-  $('devices').replaceChildren(...ride.devices.map((d) => {
-    const cells = ['W', 'rpm', d.kinds.has('trainer') ? 'km/h' : d.kinds.has('heart') ? 'bpm' : ''].map((unit) => { const v = el('span', {}, '–'); return { v, node: el('div', { className: 'v' }, ...(unit ? [v, el('small', {}, unit)] : [])) }; });
-    values.set(d, cells.map((c) => c.v));
-    return el('li', {}, el('div', {}, el('strong', {}, d.name), el('small', {}, about(d))), ...cells.map((c) => c.node), el('button', { className: 'button', textContent: 'Remove', ariaLabel: `Remove ${d.name}`, disabled: !!running, onclick: () => ride.remove(d) }));
-  }));
-  $('simulated').hidden = !isSim(); $('live').hidden = !powered().length;
-  $('legend').replaceChildren(...powered().slice(0, 2).map((d) => { const s = el('span', {}, d.name); s.style.setProperty('--c', colorOf(d)); return s; }));
-  drawTests(); drawRecording();
+const samplesOf = (d) => decodeCapture(recorder.capture()).devices[d.id]?.samples ?? [];
+const average = (list, key) => list.reduce((sum, s) => sum + (s[key] ?? 0), 0) / list.length;
+
+// --- Sending ---
+const sender = new Sender(() => drawSending());
+const text = () => writeCapture(recorder.capture({ library: VERSION, simulated: simulated || undefined, date: new Date().toISOString().slice(0, 10), browser: navigator.userAgent, model: form.model, firmware: form.firmware, remarks: form.remarks }));
+const share = () => (agreed && recorder ? sender.send(text) : null);
+function drawSending() {
+  $('sending').textContent = agreed === null ? '' : !agreed ? 'Your results stay on this computer.' : { nothing: 'Your results are sent after each test.', sending: 'Sending…', sent: 'Results sent. Thank you!', failed: `Not sent: ${sender.error} The recording is still here.` }[sender.state];
+  if (at === 'finish') drawShared();
 }
-ride.on('change', draw);
+
+// --- The timed tests ---
+const TESTS = {
+  basics: {
+    name: 'Power and cadence', what: 'We check that the power follows your legs. Three short efforts, one after the other.',
+    why: () => (powered().length ? '' : 'Needs a trainer or a power meter'),
+    phases: [['Rest', 'Stop pedalling', 12], ['Gentle', 'Pedal gently', 20], ['Harder', 'Pedal harder', 20]],
+    judge(times) {
+      const data = powered().map((d) => { const samples = samplesOf(d); return { device: anonymous(d.name), steps: times.map(({ name, from, to }) => { const list = samples.filter((s) => s.t >= from + (name === 'Rest' ? 6 : 5) && s.t <= to); return { name, watts: list.length ? average(list, 'watts') : null, cadence: list.length ? average(list, 'cadence') : null }; }) }; });
+      const good = data.every(({ steps: [rest, gentle, hard] }) => rest.watts !== null && rest.watts < 5 && gentle.watts > 10 && hard.watts > gentle.watts * 1.1);
+      return { good, data, verdict: good ? 'The power follows your effort.' : 'The power did not follow the three efforts.', notes: good ? [] : ['Did you change pace in time? If so, the library misreads this device, and your recording will help.'], table: [['', ...times.map((t) => t.name)], ...data.flatMap((d) => [[`${d.device}, W`, ...d.steps.map((s) => whole(s.watts ?? NaN))], [`${d.device}, rpm`, ...d.steps.map((s) => whole(s.cadence ?? NaN))]])] };
+    },
+  },
+  double: {
+    name: 'Two power sources', what: 'We record your trainer and your pedals together, at three steady efforts, then compare them.',
+    why: () => (powered().length >= 2 ? '' : 'Needs two sources, such as a trainer and pedals'),
+    phases: [['Easy', 'Easy pace, steady', 60], ['Medium', 'Medium pace, steady', 60], ['Hard', 'Hard pace, steady', 60]],
+    judge(times) {
+      const [a, b] = powered(), names = [a, b].map((d) => anonymous(d.name)), [A, B] = [samplesOf(a), samplesOf(b)], all = comparePower(A, B, { from: times[0].from, to: times[2].to });
+      if (!all) return { good: false, verdict: 'Not enough pedalling was received from both sources.' };
+      const each = times.map(({ name, from, to }) => [name, comparePower(A, B, { from: from + 10, to })]);
+      return { good: true, ...compared(names, all, each), data: { sources: names, all, steps: Object.fromEntries(each) } };
+    },
+  },
+  slope: {
+    name: 'Resistance', what: 'We ride on the flat, then at 2%, and measure what changed. Keep the same gear and the same cadence throughout.',
+    why: () => (ride.controllable ? '' : 'Needs a trainer that accepts a slope'),
+    fields: () => [field('mass', 'Weight of rider and bike, as set in the trainer (kg)', { inputMode: 'decimal' })],
+    ready: () => { const kg = Number(form.mass.replace(',', '.')); return kg >= 30 && kg <= 250 ? '' : 'Enter a weight between 30 and 250 kg.'; },
+    phases: [['Flat', 'Flat road. Hold a steady cadence', 45, 0], ['2%', '2% slope. Same gear, same cadence', 45, 2]],
+    judge([flat, climb]) {
+      const mass = Number(form.mass.replace(',', '.')), m = measureSlope(samplesOf(ride.devices.find((d) => d.controllable)), { flat, climb, mass });
+      if (m.problem) return { good: false, verdict: m.problem };
+      const good = m.steady && m.ratio > 0.7 && m.ratio < 1.3;
+      return { good, data: { mass, ...m }, verdict: !m.steady ? 'Your speed changed too much for a sound result.' : good ? 'The resistance follows the slope.' : m.ratio < 0.2 ? 'The slope was barely felt, or not at all.' : 'The resistance changed, but not by the amount expected.',
+        table: [['', 'Flat', '2%'], ['Power, W', whole(m.flat.watts), whole(m.climb.watts)], ['Cadence, rpm', whole(m.flat.cadence), whole(m.climb.cadence)], ['Speed, km/h', one(m.flat.speed * 3.6), one(m.climb.speed * 3.6)], ['Torque at the crank, N·m', one(m.flat.torque), one(m.climb.torque)], ['Force at the wheel, N', one(m.flat.force), one(m.climb.force)]],
+        notes: [`The force changed by ${one(m.felt)} N. A real 2% road would add ${one(m.expected)} N.`, m.delay === null ? '' : `It took ${one(m.delay)} s, including the time the library takes to change the slope gradually.`, good ? '' : 'A gear change, an uneven pace, or another weight set in the trainer can explain it.', 'If the trainer works its speed out from the slope instead of measuring a wheel, the force only proves that the command was understood. The torque does not have this limit.'] };
+    },
+  },
+};
+function compared([a, b], all, each = []) {
+  const row = (name, c) => [name, ...(c ? [whole(c.a), whole(c.b), `${c.difference > 0 ? '+' : ''}${one(c.difference)}%`] : ['–', '–', '–'])];
+  return { verdict: `${b}: ${one(Math.abs(all.difference))}% ${all.difference > 0 ? 'more' : 'less'} than ${a}.`, table: [['', `${a}, W`, `${b}, W`, 'Difference'], ...each.map(([n, c]) => row(n, c)), row('Whole recording', all)],
+    notes: [all.delay ? `${all.delay > 0 ? b : a} reacts about ${Math.abs(all.delay)} s later. The comparison allows for it.` : '', 'Pedals measure before the chain: a trainer that measures after it reads a little less, even if both are right.'] };
+}
+function show({ verdict, table, notes = [] }) {
+  const numeric = table?.[0][0] === '', cells = (tag, row) => el('tr', {}, ...row.map((c, i) => el(tag, { className: numeric && i ? 'n' : '' }, c)));
+  return [el('p', { className: 'verdict', role: 'status' }, verdict), ...(table ? [el('div', { className: 'scroll' }, el('table', {}, el('thead', {}, cells('th', table[0])), el('tbody', {}, ...table.slice(1).map((r) => cells('td', r)))))] : []), ...notes.filter(Boolean).map((n) => el('p', {}, n))];
+}
+const field = (key, label, more = {}) => el('label', {}, label, el('input', { value: form[key], ...more, oninput: (e) => { form[key] = e.target.value; } }));
+
+let sound; // a rider does not watch the screen: a tone marks each change
+function tone(pitch) { try { sound ??= new AudioContext(); const o = sound.createOscillator(), g = sound.createGain(), t = sound.currentTime; o.frequency.value = pitch; g.gain.setValueAtTime(0.15, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.35); o.connect(g).connect(sound.destination); o.start(); o.stop(t + 0.35); } catch {} }
+
+async function run(key) {
+  const test = TESTS[key], times = [], mine = running = { key, phase: 0, stopped: false };
+  draw();
+  let lock; try { lock = await navigator.wakeLock?.request('screen'); } catch {} // the screen may go dark: not serious
+  try {
+    for (const [i, [name, order, seconds, slope]] of test.phases.entries()) {
+      mine.phase = i; if (slope !== undefined) ride.setSlope(slope);
+      if (sim && slope !== undefined) { sim.rider.holds = 'cadence'; sim.rider.cadence = +$('simCadence').value; }
+      recorder.note(order, { step: `${i + 1} of ${test.phases.length}`, ...(slope === undefined ? {} : { slope }) });
+      tone(880); drawStep(false);
+      const from = recorder.now(), end = performance.now() + seconds * 1000, next = test.phases[i + 1]; let shown = null;
+      for (let left; (left = Math.ceil((end - performance.now()) / 1000)) > 0;) {
+        if (mine.stopped) throw null;
+        if (left !== shown) { shown = left; $('count').textContent = left; $('next').textContent = left <= 5 ? (next ? `Next, in ${left} s: ${next[1]}` : 'Almost done') : ''; if (left <= 3) tone(440); }
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      times.push({ name, from, to: recorder.now(), slope });
+    }
+    results[key] = test.judge(times); recorder.note(`Result: ${test.name}`, { verdict: results[key].verdict, result: results[key].data }); tone(1320);
+  } catch (error) {
+    recorder.note(`Stopped: ${test.name}`);
+    if (error) results[key] = { good: false, verdict: `The test stopped: ${error.message}` };
+  }
+  ride.setSlope(0); lock?.release().catch(() => {}); if (sim) sim.rider.holds = 'watts', pedal();
+  running = null; draw(true); if (results[key]) share();
+}
+function drawTest(key) {
+  const test = TESTS[key], result = results[key], phases = (now) => el('ol', { className: 'phases' }, ...test.phases.map(([name, order, seconds], i) => el('li', { className: i === now ? 'now' : i < now ? 'ok' : '' }, el('strong', {}, i < now ? `✓ ${name}` : name), el('small', {}, i === now ? 'Now' : i < now ? 'Done' : `${order}, ${seconds} s`))));
+  if (running) return [el('div', { className: 'now-do' }, el('strong', { ariaLive: 'assertive' }, test.phases[running.phase][1]), el('div', { className: 'count', id: 'count' }), el('p', { id: 'next' })), phases(running.phase), chart()];
+  if (result) return show(result);
+  return [el('p', {}, test.what), phases(-1), el('p', {}, `It lasts ${whole(test.phases.reduce((s, p) => s + p[2], 0))} seconds. A tone marks each change, so you can keep your eyes on the road.`), ...(test.fields?.() ?? []), el('p', { id: 'problem', role: 'alert' })];
+}
+const begin = (key) => { const problem = TESTS[key].ready?.(); if (problem) { $('problem').textContent = problem; return; } delete results[key]; run(key); };
+
+// --- The buttons: all on screen, one asked for at a time ---
+const PADDLES = [['L', -1, 'Left paddle, outwards'], ['L', 1, 'Left paddle, inwards'], ['R', 1, 'Right paddle, outwards'], ['R', -1, 'Right paddle, inwards']];
+const board = { list: [], now: null, heard: '' }; // list: { id, name, group, state: 'todo', 'ok', 'bad', got }
+function fillBoard() {
+  const wanted = LAYOUTS.filter((l) => ride.devices.some((d) => d.kinds.has('buttons') && (l.key === 'kickr') === d.kinds.has('trainer')));
+  board.list = wanted.flatMap((l) => {
+    const names = Object.entries(l.names).map(([b, name]) => [`${l.key}.${b}`, name]);
+    const more = l.key === 'kickr' ? [['kickr.0', 'Left brake'], ['kickr.6', 'Right brake']] : PADDLES.map(([side, way, name]) => [`paddle.${side}.${way}`, name]);
+    return [...names, ...more].map(([id, name]) => board.list.find((q) => q.id === id) ?? { id, name, group: `${l.title}, ${/left/i.test(name) ? 'left' : 'right'} side`, state: 'todo', got: null }).sort((a, b) => a.group.localeCompare(b.group)); // down the left column, then the right one
+  });
+  board.now = board.list.find((q) => q === board.now && q.state === 'todo') ?? board.list.find((q) => q.state === 'todo') ?? null;
+}
+const nameOf = (id) => board.list.find((q) => q.id === id)?.name ?? `an unknown button (${id})`;
+function choose(q) { board.now = q; board.heard = ''; if (q) { q.state = 'todo'; q.got = null; recorder.note(`Press: ${q.name}`, { button: q.id }); } else { finishBoard(); draw(); return; } drawStep(false); }
+const nextButton = () => { const { list, now } = board, i = list.indexOf(now); choose([...list.slice(i + 1), ...list.slice(0, i + 1)].find((q) => q.state === 'todo') ?? null); };
+function heard(id) {
+  if (at !== 'buttons' || !board.now) return;
+  if (id === board.now.id) { board.now.state = 'ok'; tone(1320); nextButton(); return; }
+  board.heard = id; tone(330); drawStep(false);
+}
+function finishBoard() {
+  const { list } = board, ok = list.filter((q) => q.state === 'ok').length, tried = list.filter((q) => q.state !== 'todo').length;
+  if (!tried) return;
+  results.buttons = { good: ok === list.length, verdict: ok === list.length ? 'Every button works.' : `${ok} of ${list.length} buttons work.`, data: list.map(({ id, state, got }) => ({ id, state, got })) };
+  recorder.note('Result: Buttons', { verdict: results.buttons.verdict, result: results.buttons.data }); share();
+}
+ride.on('button', (id, down) => { const row = document.querySelector(`[data-button="${id}"]`); row?.classList.toggle('down', down); if (down) heard(id); });
+const pushed = new Set();
+ride.on('data', (d) => { for (const [side, way] of PADDLES) { const id = `paddle.${side}.${way}`, key = `${d.id} ${id}`, value = d.reader.paddles[side] * way; if (value > 60 && !pushed.has(key)) { pushed.add(key); heard(id); } else if (value < 20) pushed.delete(key); } });
+function drawButtons() {
+  const { list, now } = board, groups = [...new Set(list.map((q) => q.group))], done = list.filter((q) => q.state !== 'todo').length;
+  const says = { todo: '', ok: 'Works', bad: 'Problem' }, marks = { todo: '', ok: '✓', bad: '!' };
+  const row = (q) => { const li = el('li', { className: [q.state, q === now ? 'now' : ''].join(' ') }, el('button', { type: 'button', onclick: () => choose(q) }, el('span', { className: 'mark' }, marks[q.state]), q.name, el('small', {}, q === now ? 'Press it now' : q.got ? `Showed: ${nameOf(q.got)}` : says[q.state]))); li.dataset.button = q.id; return li; };
+  return [
+    el('p', {}, now ? 'Press the yellow button on your device. It is ticked by itself, then the next one turns yellow.' : results.buttons?.verdict ?? ''),
+    now ? el('div', { className: 'ask' }, el('div', {}, el('strong', { role: 'status' }, now.name), el('p', {}, board.heard ? `We received: ${nameOf(board.heard)}. If you pressed the wrong one, just press again.` : `${done} of ${list.length} done`)),
+      el('div', { className: 'row' }, ...(board.heard ? [button(`I did press “${now.name}”`, () => { Object.assign(now, { state: 'bad', got: board.heard }); nextButton(); })] : []), button('It does not answer', () => { now.state = 'bad'; nextButton(); }))) : el('div', { className: 'row' }, button('Test the buttons again', () => { for (const q of list) q.state = 'todo', q.got = null; delete results.buttons; choose(list[0]); })),
+    el('div', { className: 'boards' }, ...groups.map((g) => el('div', {}, el('h3', {}, g), el('ul', {}, ...list.filter((q) => q.group === g).map(row))))),
+  ];
+}
+
+// --- The steps ---
+const test = (key) => ({ key, name: TESTS[key].name, why: TESTS[key].why, draw: () => drawTest(key), done: () => results[key] });
+const STEPS = [
+  { key: 'start', name: 'Start', why: () => '', done: () => agreed !== null, draw: drawStart },
+  { key: 'devices', name: 'Connect', why: () => (agreed === null ? 'Choose first how to start' : ''), done: () => ride.devices.length, draw: drawDevices },
+  test('basics'), test('double'), test('slope'),
+  { key: 'buttons', name: 'Buttons', why: () => (ride.devices.some((d) => d.kinds.has('buttons')) ? '' : 'Needs a device with buttons'), done: () => results.buttons, draw: drawButtons },
+  { key: 'finish', name: 'Finish', why: () => (recorder ? '' : 'Connect a device first'), done: () => false, draw: drawFinish },
+];
+const possible = () => STEPS.filter((s) => !s.why()), step = () => STEPS.find((s) => s.key === at);
+function go(key) {
+  if (at === 'buttons' && key !== 'buttons' && !results.buttons) finishBoard();
+  at = key; if (key === 'buttons') { fillBoard(); if (board.now) recorder.note(`Press: ${board.now.name}`, { button: board.now.id }); }
+  draw(true); scrollTo({ top: 0 });
+}
+
+function drawStart() {
+  const start = (yes) => { agreed = yes; drawSending(); go('devices'); };
+  return [el('p', {}, 'Test your trainer, pedals or controllers, one step at a time. Count five to ten minutes.'), el('p', {}, 'Your results help PedalConnect support more devices. They can be sent to us after each test.'),
+    el('ul', {}, el('li', {}, 'Sent: what your devices say (power, cadence, speed, buttons), the test results, the model and remarks you type, and your browser’s version.'), el('li', {}, 'Never sent: your name, your heart rate, or the serial number in a device’s name.'), el('li', {}, 'You can read it all before the end, and delete it from this page later.')),
+    el('div', { className: 'row' }, button('Start and send my results', () => start(true), { className: 'button main' }), button('Start without sending', () => start(false))),
+    ...(sender.sent.length ? [el('p', {}, `This browser has already sent ${sender.sent.length} recording${sender.sent.length === 1 ? '' : 's'}. `, button('Delete what I sent', forget))] : []), opener()];
+}
+const add = async (options) => { recorder ??= new Recorder(ride); await ride.add(options); if (!ride.devices.length && !recorder.events.length) { recorder.stop(); recorder = null; } draw(); };
+async function pretend() {
+  let next; sim ??= createSimulator({ choose: () => next });
+  for (const name of ['bike', 'pedals']) { next = sim.devices[name]; if (!ride.devices.some((d) => d.bluetooth === next)) { simulated = true; await add({ bluetooth: sim.bluetooth }); } }
+  pedal();
+}
+function drawDevices() {
+  const { devices } = ride, off = ride.adding || !ride.supported;
+  return [el('p', {}, devices.length ? 'Add another device, or go to the next step.' : 'Wake your device up, then close Zwift and the maker’s app: a trainer often accepts only one connection.'),
+    el('ul', { className: 'devices' }, ...devices.map((d) => el('li', {}, el('div', {}, el('strong', {}, d.name), el('small', {}, about(d))), button('Remove', () => ride.remove(d), { ariaLabel: `Remove ${d.name}` })))),
+    el('div', { className: 'row' }, button(devices.length ? 'Connect another device' : 'Connect a device', () => add(), { disabled: off, className: devices.length ? 'button' : 'button main' }), button('My device is not in the list', () => add({ explore: true }), { disabled: off }), button('Try with simulated devices', pretend, { disabled: ride.adding })),
+    el('p', { role: 'status' }, !ride.supported ? 'This browser cannot use Bluetooth. Use Chrome or Edge on a computer or an Android phone.' : ride.adding ? 'Pick your device in the browser’s list…' : ride.message),
+    el('p', {}, 'Have pedals or controllers too? Connect the trainer first, then each of them.')];
+}
+function drawFinish() {
+  const done = STEPS.filter((s) => results[s.key]), note = el('input', { size: 34, ariaLabel: 'Note', placeholder: 'What you are about to do: left button…' });
+  return [
+    done.length ? el('ul', {}, ...done.map((s) => el('li', {}, `${s.name}: ${results[s.key].verdict}`))) : el('p', {}, 'No test was completed.'),
+    el('div', { className: 'fields' }, field('model', 'Brand and model'), field('firmware', 'Firmware version, if you know it'), field('remarks', 'Anything unusual')),
+    el('div', { id: 'shared' }),
+    el('details', {}, el('summary', {}, 'The recording itself'), el('div', { className: 'row' }, button('Read it here', () => { $('preview').textContent = text(); $('preview').hidden = false; }), button('Save it as a file', save)), el('form', { className: 'row', onsubmit: (e) => { e.preventDefault(); if (note.value.trim()) { recorder.note(note.value.trim()); note.value = ''; note.placeholder = 'Note added'; } } }, note, el('button', { className: 'button' }, 'Add a note')), el('pre', { id: 'preview', tabIndex: 0, hidden: true }))];
+}
+function drawShared() {
+  if (!$('shared')) return;
+  const { state } = sender, send = () => { agreed = true; share(); };
+  $('shared').replaceChildren(el('div', { className: 'row' }, button(!agreed ? 'Send my results' : state === 'failed' ? 'Try again' : 'Send these details', send, { className: 'button main', disabled: state === 'sending' }), ...(sender.sent.length ? [button('Delete what I sent', forget)] : [])),
+    el('p', { role: 'status' }, !agreed ? 'Nothing was sent.' : { nothing: 'Nothing was sent yet.', sending: 'Sending…', sent: 'Sent. Thank you! You can close this page.', failed: `Not sent: ${sender.error}` }[state]));
+}
+async function forget() {
+  if (!confirm('Delete everything this browser has sent to PedalConnect?')) return;
+  try { await sender.forget(); agreed = agreed && false; draw(); drawSending(); } catch (error) { alert(`Not deleted: ${error.message}`); }
+}
+function save() { const url = URL.createObjectURL(new Blob([text()], { type: 'application/json' })); el('a', { href: url, download: `pedalconnect-${(form.model || 'capture').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.json` }).click(); setTimeout(() => URL.revokeObjectURL(url), 60000); }
+function opener() {
+  const out = el('div'), input = el('input', { type: 'file', accept: '.json', ariaLabel: 'Recording to open' });
+  input.onchange = async () => {
+    const file = input.files[0]; if (!file) return;
+    try {
+      const capture = readCapture(await file.text()), { devices } = decodeCapture(capture), list = Object.values(devices), sources = list.filter((d) => d.samples.length), all = sources.length >= 2 && comparePower(sources[0].samples, sources[1].samples);
+      out.replaceChildren(...show({ verdict: `${capture.model || 'No model'}${capture.simulated ? ', simulated' : ''}, ${whole((capture.events.at(-1)?.[0] ?? 0) / 60)} min`, table: [['', 'Average, W', 'Highest, W', 'Button presses'], ...list.map((d) => [d.name, d.samples.length ? whole(average(d.samples, 'watts')) : '–', d.samples.length ? whole(d.samples.reduce((m, s) => Math.max(m, s.watts ?? 0), 0)) : '–', String(d.buttons.filter((b) => b.down).length)])] }), ...(all ? show(compared(sources.map((d) => d.name), all)) : []));
+    } catch (error) { out.replaceChildren(el('p', {}, error.message)); }
+  };
+  return el('details', {}, el('summary', {}, 'Open a saved recording'), input, out);
+}
+
+// --- Drawing ---
+function drawStep(focus) {
+  const s = step(), title = el('h2', { tabIndex: -1 }, s.key === 'start' ? 'Test your hardware' : s.key === 'devices' ? 'Connect your devices' : s.key === 'finish' ? 'Finished' : s.name);
+  $('step').replaceChildren(title, ...s.draw()); if (s.key === 'finish') drawShared(); if (focus) title.focus({ preventScroll: true });
+}
+function drawMoves() {
+  const list = possible(), i = list.indexOf(step()), next = list[i + 1], test = TESTS[at], moves = [];
+  if (running) moves.push(button('Stop this test', () => { running.stopped = true; }));
+  else if (at !== 'start') {
+    if (i > 0) moves.push(button('Back', () => go(list[i - 1].key)));
+    if (test && results[at]) moves.push(button('Do it again', () => { delete results[at]; draw(true); }));
+    if (test && !results[at]) { if (next) moves.push(button('Skip', () => go(next.key))); moves.push(button('Start the test', () => begin(at), { className: 'button main' })); } else if (next && (at !== 'devices' || ride.devices.length)) moves.push(button(`Next: ${next.name}`, () => go(next.key), { className: at === 'buttons' && board.now ? 'button' : 'button main' }));
+  }
+  $('moves').replaceChildren(...moves); $('moves').hidden = !moves.length;
+}
+function draw(focus = false) {
+  if (step().why() && !running) at = ride.devices.length || !recorder ? 'devices' : 'finish'; // its device was removed
+  if (at === 'buttons') fillBoard();
+  $('steps').replaceChildren(...STEPS.map((s, i) => { const why = s.why(), done = s.done(), b = el('button', { type: 'button', disabled: !!why || !!running, onclick: () => go(s.key) }, el('span', { className: 'mark' }, done ? '✓' : String(i + 1)), el('span', { className: 'name' }, s.name, why ? el('small', {}, why) : null)); if (s.key === at) b.ariaCurrent = 'step'; return el('li', { className: done ? 'ok' : '' }, b); }));
+  if (!running || focus) drawStep(focus); else if (!$('count')) drawStep(false);
+  drawMoves(); drawSending(); drawLive();
+}
+const cells = new Map();
+function drawLive() {
+  cells.clear(); $('live').hidden = !ride.devices.length || at === 'start';
+  $('live').replaceChildren(...ride.devices.map((d) => { const b = el('b', {}, '–'); cells.set(d, b); return el('div', {}, b, el('small', {}, d.connected ? d.name : `${d.name}: lost, trying again…`)); }));
+  $('simulated').hidden = !sim || !ride.devices.some((d) => Object.values(sim.devices).includes(d.bluetooth)); $('simPress').hidden = at !== 'buttons' || !board.now;
+}
+ride.on('change', () => draw());
+setInterval(() => {
+  const now = performance.now();
+  for (const [d, b] of cells) { const r = d.reader, live = now - r.pedalledAt < 4000; b.textContent = d.kinds.has('trainer') || d.kinds.has('power') ? (live ? `${whole(r.watts)} W, ${whole(r.cadence)} rpm` : '–') : d.kinds.has('heart') ? `${r.heartRate ?? '–'} bpm` : 'Ready'; }
+  if ($('chart')) drawChart();
+}, 250);
+
+const pedal = () => { if (sim) Object.assign(sim.rider, { watts: +$('simWatts').value, cadence: +$('simCadence').value }); };
+$('simWatts').oninput = $('simCadence').oninput = pedal;
+$('simPress').onclick = () => { const id = board.now?.id; if (!id) return; sim.press(id, true); setTimeout(() => sim.press(id, false), 80); };
 
 // --- Live chart: one minute of power, at most two sources. A device keeps its color. ---
 const colors = new Map(), colorOf = (d) => { if (!colors.has(d)) colors.set(d, COLORS.find((c) => !powered().some((o) => o !== d && colors.get(o) === c)) ?? COLORS[1]); return colors.get(d); };
-const trace = new Map(), WINDOW = 60000;
+const trace = new Map(), WINDOW = 60000; let pointer = null;
 ride.on('data', (d, kind) => { if (kind !== 'trainer' && kind !== 'power') return; if (!trace.has(d)) trace.set(d, []); const list = trace.get(d), now = performance.now(); list.push([now, d.reader.watts ?? 0]); while (list[0][0] < now - WINDOW - 1000) list.shift(); });
-const canvas = $('chart'), g = canvas.getContext('2d'); let pointer = null;
-canvas.onpointermove = (e) => { pointer = e.offsetX; }; canvas.onpointerleave = () => { pointer = null; $('tip').hidden = true; };
+function chart() {
+  const legend = el('div', { className: 'legend' }, ...powered().slice(0, 2).map((d) => { const s = el('span', {}, d.name); s.style.setProperty('--c', colorOf(d)); return s; }));
+  const canvas = el('canvas', { id: 'chart', role: 'img', ariaLabel: 'Power of each source over the last minute. The current values are at the top of the page.', onpointermove: (e) => { pointer = e.offsetX; }, onpointerleave: () => { pointer = null; } });
+  return el('div', {}, legend, el('div', { className: 'chart' }, canvas, el('div', { className: 'tip', id: 'tip', hidden: true })));
+}
 function drawChart() {
-  const k = devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight, now = performance.now(), left = 44, base = h - 22;
+  const canvas = $('chart'), g = canvas.getContext('2d'), k = devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight, now = performance.now(), left = 44, base = h - 22;
   if (canvas.width !== Math.round(w * k) || canvas.height !== Math.round(h * k)) { canvas.width = Math.round(w * k); canvas.height = Math.round(h * k); }
   g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h); g.font = '13px Barlow, sans-serif'; g.fillStyle = '#56616d';
   const shown = powered().slice(0, 2), top = Math.max(200, Math.ceil((Math.max(0, ...shown.flatMap((d) => (trace.get(d) ?? []).map((p) => p[1]))) * 1.1) / 100) * 100);
@@ -65,140 +290,5 @@ function drawChart() {
   $('tip').hidden = !near.length;
   if (near.length) { g.strokeStyle = '#56616d'; g.lineWidth = 1; g.beginPath(); g.moveTo(pointer, 10); g.lineTo(pointer, base); g.stroke(); $('tip').textContent = near.join('\n'); $('tip').style.left = `${Math.min(pointer + 10, w - $('tip').offsetWidth)}px`; }
 }
-setInterval(() => {
-  const now = performance.now();
-  for (const [d, [watts, cadence, third]] of values) {
-    const r = d.reader, live = now - r.pedalledAt < 4000;
-    watts.textContent = live ? whole(r.watts) : '–'; cadence.textContent = live ? whole(r.cadence) : '–';
-    third.textContent = d.kinds.has('heart') ? r.heartRate ?? '–' : live && r.speed !== undefined ? one(r.speed * 3.6) : '–';
-  }
-  if (!$('live').hidden) drawChart();
-  if (recorder) drawSize();
-}, 250);
-
-// --- Running a test ---
-class Stopped extends Error {}
-const say = (step, text, count = '') => { $('nowStep').textContent = step; if ($('nowText').textContent !== text) $('nowText').textContent = text; $('count').textContent = count; };
-/** One step of a test: says what to do for `seconds`. Returns its { from, to } in the recording. */
-async function hold(step, text, seconds, details = {}) {
-  recorder.note(text, { step, ...details }); const from = recorder.now(), end = performance.now() + seconds * 1000;
-  for (let left; (left = end - performance.now()) > 0;) { if (running.stopped) throw new Stopped(); say(step, text, Math.ceil(left / 1000)); await new Promise((r) => setTimeout(r, 100)); }
-  return { from, to: recorder.now() };
-}
-async function start(test) {
-  running = { test, stopped: false }; $('now').hidden = false; draw(); $('cancel').focus();
-  let lock; try { lock = await navigator.wakeLock?.request('screen'); } catch {} // the screen may go dark: not serious
-  try { results[test.key] = await test.run(); recorder.note(`Result: ${test.title}`, { result: results[test.key].data }); } catch (error) {
-    if (!(error instanceof Stopped)) results[test.key] = { verdict: `The test stopped: ${error.message}` };
-    recorder.note(`Stopped: ${test.title}`);
-  }
-  ride.setSlope(0); lock?.release().catch(() => {});
-  running = null; $('now').hidden = true; draw();
-}
-$('cancel').onclick = () => { if (running) running.stopped = true; };
-
-const samplesOf = (d) => decodeCapture(recorder.capture()).devices[d.id]?.samples ?? [];
-const average = (list, key) => list.reduce((sum, s) => sum + (s[key] ?? 0), 0) / list.length;
-const during = (samples, { from, to }, skip = 3) => samples.filter((s) => s.t >= from + skip && s.t <= to); // skips the time it takes to change pace
-const input = (id) => Number(String($(id)?.value ?? '').replace(',', '.'));
-
-const TESTS = [
-  {
-    key: 'basics', title: 'Power and cadence', length: 'About one minute', what: 'Rest, pedal gently, then harder. The power must follow.',
-    why: () => (powered().length ? '' : 'Connect a trainer or a power meter.'),
-    async run() {
-      const steps = [['Rest', await hold('1 of 3', 'Stop pedalling', 12)], ['Gentle', await hold('2 of 3', 'Pedal gently', 20)], ['Harder', await hold('3 of 3', 'Pedal harder', 20)]];
-      const data = powered().map((d) => { const samples = samplesOf(d); return { device: anonymous(d.name), steps: steps.map(([name, period]) => { const list = during(samples, period, name === 'Rest' ? 6 : 5); return { name, watts: list.length ? average(list, 'watts') : null, cadence: list.length ? average(list, 'cadence') : null }; }) }; });
-      const good = data.every(({ steps: [rest, gentle, hard] }) => rest.watts !== null && rest.watts < 5 && gentle.watts > 10 && hard.watts > gentle.watts * 1.1);
-      return { data, verdict: good ? 'The power follows your effort.' : 'The power did not follow the steps. Did you change pace in time? If so, the decoding needs a look: save the recording.', table: [['', ...steps.map(([n]) => n)], ...data.flatMap((d) => [[`${d.device}, W`, ...d.steps.map((s) => whole(s.watts ?? NaN))], [`${d.device}, rpm`, ...d.steps.map((s) => whole(s.cadence ?? NaN))]])] };
-    },
-  },
-  {
-    key: 'double', title: 'Two power sources', length: 'Three minutes', what: 'Records your trainer and your pedals together, at three efforts, then compares them.',
-    why: () => (powered().length >= 2 ? '' : 'Connect two power sources, such as a trainer and pedals.'),
-    async run() {
-      const [a, b] = powered(), names = [a, b].map((d) => anonymous(d.name));
-      const steps = [['Easy', await hold('1 of 3', 'Easy pace, as steady as you can', 60)], ['Medium', await hold('2 of 3', 'Medium pace, steady', 60)], ['Hard', await hold('3 of 3', 'Hard pace, steady', 60)]];
-      const [A, B] = [samplesOf(a), samplesOf(b)], all = comparePower(A, B, { from: steps[0][1].from, to: steps[2][1].to });
-      if (!all) return { verdict: 'Not enough pedalling was received from both sources.' };
-      const each = steps.map(([name, { from, to }]) => [name, comparePower(A, B, { from: from + 10, to })]);
-      return { ...compared(names, all, each), data: { sources: names, all, steps: Object.fromEntries(each) } };
-    },
-  },
-  {
-    key: 'slope', title: 'Resistance', length: 'A minute and a half', what: 'Rides on the flat, then at 2%, and measures what changed. Stay in the same gear at the same cadence.',
-    fields: () => [['Weight of rider and bike, as set in the trainer (kg)', 'mass', '85']],
-    why: () => (ride.controllable ? '' : 'Connect a trainer that accepts resistance commands.'),
-    async run() {
-      const mass = input('mass'), device = ride.devices.find((d) => d.controllable);
-      if (!(mass >= 30 && mass <= 250)) return { verdict: 'Enter a weight between 30 and 250 kg.' };
-      if (isSim()) { $('simHold').checked = true; pedal(); }
-      ride.setSlope(0); const flat = { ...await hold('1 of 2', 'Flat road. Find a steady cadence', 45, { slope: 0 }), slope: 0 };
-      ride.setSlope(2); const climb = { ...await hold('2 of 2', '2% slope. Same gear, same cadence', 45, { slope: 2 }), slope: 2 };
-      ride.setSlope(0);
-      const m = measureSlope(samplesOf(device), { flat, climb, mass });
-      if (m.problem) return { verdict: m.problem };
-      const verdict = !m.steady ? 'Your speed changed too much during a step for a sound result. Try again, as steady as you can.' : m.ratio > 0.7 && m.ratio < 1.3 ? 'The resistance follows the slope.' : m.ratio < 0.2 ? 'The slope was barely felt, or not at all.' : 'The resistance changed, but not by the amount expected. A gear change, or another weight set in the trainer, can explain it.';
-      return { data: { mass, ...m }, verdict, table: [['', 'Flat', '2%'], ['Power, W', whole(m.flat.watts), whole(m.climb.watts)], ['Cadence, rpm', whole(m.flat.cadence), whole(m.climb.cadence)], ['Speed, km/h', one(m.flat.speed * 3.6), one(m.climb.speed * 3.6)], ['Torque at the crank, N·m', one(m.flat.torque), one(m.climb.torque)], ['Force at the wheel, N', one(m.flat.force), one(m.climb.force)]],
-        notes: [`The force grew by ${one(m.felt)} N. A real 2% road would add ${one(m.expected)} N.`, m.delay === null ? '' : `It took ${one(m.delay)} s, including the time the library takes to change the slope gradually.`, 'If the trainer works its speed out from the slope instead of measuring a wheel, the force only proves that the command was understood. The torque does not have this limit.'] };
-    },
-  },
-  {
-    key: 'buttons', title: 'Buttons', length: 'About a minute', what: 'Asks for each button in turn, and checks that the right one answers.',
-    why: () => (ride.devices.some((d) => d.kinds.has('buttons')) ? '' : 'Connect a device with buttons.'),
-    async run() {
-      const device = ride.devices.find((d) => d.kinds.has('buttons')), layout = LAYOUTS.find((l) => (l.key === 'kickr') === device.kinds.has('trainer'));
-      const names = { ...layout.names, ...(layout.key === 'kickr' ? { 0: 'Left brake', 6: 'Right brake' } : {}) }, list = Object.entries(names), data = [];
-      for (const [i, [button, name]] of list.entries()) {
-        const wanted = `${layout.key}.${button}`, step = `${i + 1} of ${list.length}`, end = performance.now() + 10000; let got = null;
-        recorder.note(`Press: ${name}`, { step, button: wanted });
-        const off = ride.on('button', (id, down) => { if (down) got ??= id; });
-        while (!got && performance.now() < end && !running.stopped) { say(step, `Press: ${name}`, Math.ceil((end - performance.now()) / 1000)); await new Promise((r) => setTimeout(r, 50)); }
-        off(); if (running.stopped) throw new Stopped();
-        data.push({ button: name, ok: got === wanted, got });
-        say(step, got ? (got === wanted ? 'Good' : 'Another button answered') : 'Nothing received'); await new Promise((r) => setTimeout(r, 700));
-      }
-      const wrong = data.filter((d) => !d.ok);
-      return { data, verdict: wrong.length ? `${data.length - wrong.length} of ${data.length} buttons answered as expected.` : 'Every button answered as expected.', table: wrong.length ? [['Button', 'Received'], ...wrong.map((d) => [d.button, d.got ?? 'Nothing'])] : null };
-    },
-  },
-];
-
-function compared([a, b], all, each = []) {
-  const row = (name, c) => [name, ...(c ? [whole(c.a), whole(c.b), `${c.difference > 0 ? '+' : ''}${one(c.difference)}%`] : ['–', '–', '–'])], way = all.difference > 0 ? 'more' : 'less';
-  return { verdict: `${b} reads ${one(Math.abs(all.difference))}% ${way} than ${a}.`, table: [['', `${a}, W`, `${b}, W`, 'Difference'], ...each.map(([n, c]) => row(n, c)), row('Whole recording', all)],
-    notes: [all.delay ? `${all.delay > 0 ? b : a} reacts about ${Math.abs(all.delay)} s later. The comparison allows for it.` : '', 'Pedals measure before the chain: a trainer that measures after it reads a little less, even if both are right. Neither is the truth on its own.'] };
-}
-function show({ verdict, table, notes = [] }) {
-  const numeric = table?.[0][0] === '';
-  return [el('p', { className: 'verdict' }, verdict), ...(table ? [el('div', { className: 'scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ...table[0].map((c, i) => el('th', { className: numeric && i ? 'n' : '' }, c)))), el('tbody', {}, ...table.slice(1).map((r) => el('tr', {}, ...r.map((c, i) => el('td', { className: numeric && i ? 'n' : '' }, c)))))))] : []), ...notes.filter(Boolean).map((n) => el('p', {}, n))];
-}
-function drawTests() {
-  const kept = $('mass')?.value;
-  $('tests').replaceChildren(...TESTS.map((t) => {
-    const why = t.why(), fields = (t.fields?.() ?? []).map(([label, id, value]) => el('p', {}, el('label', {}, `${label} `, el('input', { id, value: kept ?? value, inputMode: 'decimal', size: 5 }))));
-    return el('div', { className: 'test' }, el('div', {}, el('h3', {}, t.title), el('p', {}, `${t.what} ${t.length}.`), ...(why ? [] : fields), why ? el('p', { className: 'why' }, why) : null, el('button', { className: 'button', textContent: results[t.key] ? 'Run it again' : 'Start', ariaLabel: `Start: ${t.title}`, disabled: !!why || !!running, onclick: () => start(t) })), el('div', { className: 'out' }, ...(results[t.key] ? show(results[t.key]) : [])));
-  }));
-}
-
-// --- The recording ---
-const text = () => writeCapture(recorder.capture({ library: VERSION, simulated: isSim() || recorder.simulated || undefined, date: new Date().toISOString().slice(0, 10), browser: navigator.userAgent, model: $('model').value, firmware: $('firmware').value, remarks: $('remarks').value }));
-const drawSize = () => { const { length } = recorder.events; $('size').textContent = `${length} message${length === 1 ? '' : 's'}, ${Math.floor(recorder.now() / 60)} min ${Math.floor(recorder.now() % 60)} s`; if (isSim()) recorder.simulated = true; };
-function drawRecording() { for (const id of ['save', 'look', 'clear']) $(id).disabled = !recorder || !!running; if (!recorder) { $('size').textContent = ''; $('preview').hidden = true; } }
-$('noteForm').onsubmit = (e) => { e.preventDefault(); if (!recorder || !$('note').value.trim()) return; recorder.note($('note').value.trim()); $('note').value = ''; $('size').textContent = 'Note added.'; };
-$('look').onclick = () => { $('preview').textContent = text(); $('preview').hidden = false; };
-$('save').onclick = () => { const url = URL.createObjectURL(new Blob([text()], { type: 'application/json' })); el('a', { href: url, download: `pedalconnect-${($('model').value || 'capture').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.json` }).click(); setTimeout(() => URL.revokeObjectURL(url), 60000); };
-$('clear').onclick = () => { if (!confirm('Delete this recording and its results?')) return; recorder.stop(); results = {}; recorder = ride.devices.length ? new Recorder(ride) : null; $('preview').hidden = true; draw(); };
-document.querySelector('[data-share]').hidden = !REPO;
-
-$('open').onchange = async () => {
-  const file = $('open').files[0]; if (!file) return;
-  try {
-    const capture = readCapture(await file.text()), { devices, slopes } = decodeCapture(capture), list = Object.values(devices), sources = list.filter((d) => d.samples.length);
-    const parts = [el('p', { className: 'verdict' }, [capture.model, capture.simulated && 'simulated devices', `${whole((capture.events.at(-1)?.[0] ?? 0) / 60)} min`].filter(Boolean).join(', ')), ...show({ verdict: `${list.length} device${list.length === 1 ? '' : 's'}, ${capture.events.length} messages, ${slopes.length} slope commands.`, table: [['', 'Average, W', 'Highest, W', 'Button presses'], ...list.map((d) => [d.name, d.samples.length ? whole(average(d.samples, 'watts')) : '–', d.samples.length ? whole(d.samples.reduce((m, s) => Math.max(m, s.watts ?? 0), 0)) : '–', String(d.buttons.filter((b) => b.down).length)])] })];
-    if (sources.length >= 2) { const all = comparePower(sources[0].samples, sources[1].samples); if (all) parts.push(...show(compared(sources.map((d) => d.name), all))); }
-    $('opened').replaceChildren(...parts);
-  } catch (error) { $('opened').replaceChildren(el('p', {}, error.message)); }
-};
-addEventListener('beforeunload', (e) => { if (recorder?.events.length > 40 && !recorder.simulated) e.preventDefault(); }); // a long ride must not vanish with a click
+addEventListener('beforeunload', (e) => { if (recorder?.events.length > 40 && !simulated && sender.state !== 'sent') e.preventDefault(); }); // a long ride must not vanish with a click
 draw();

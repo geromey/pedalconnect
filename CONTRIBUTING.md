@@ -6,10 +6,11 @@ The most useful contribution is a capture of a device that is not listed as ridd
 
 1. Close Zwift and the maker's app. Wake the device up.
 2. Run `npm start` and open `http://localhost:8080/cave.html` in Chrome or Edge.
-3. Click **Connect a device**. If it is not in the list, click **Connect an unknown device**.
-4. Run the tests on offer. For an unknown device, add a note before each action: "left button", "100 W on the display".
-5. Fill in the model, click **Read it here** to check the content, then **Save the recording**.
-6. Attach the file to an issue. It becomes public.
+3. Follow the steps. If your device is not in the list, click **My device is not in the list**.
+4. On the last step, fill in the model. For an unknown device, add a note before each action: "left button", "100 W on the display".
+5. Check the content with **Read it here**, then **Save it as a file** and attach the file to an issue. It becomes public.
+
+On your own computer, **Send my results** only sends them to the server you started yourself.
 
 A capture holds no heart rate, and serial numbers are removed from device names. An unknown device may still send something that identifies it: check before you share.
 

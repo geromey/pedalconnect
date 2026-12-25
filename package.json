@@ -14,7 +14,8 @@
   "keywords": ["smart-trainer", "ftms", "web-bluetooth", "cycling", "ecycling", "game", "power-meter", "zwift-play"],
   "scripts": {
     "test": "node --test test/*.test.js",
-    "start": "node tools/serve.mjs",
+    "start": "node server/index.mjs",
+    "captures": "node tools/captures.mjs",
     "build": "node tools/build.mjs"
   },
   "devDependencies": {

@@ -1,0 +1,38 @@
+// Sends a recording to the server, then the same one again each time it grows. Keeps the key that lets its owner delete it.
+const PLACE = 'pedalconnect-sent';
+const load = () => { try { return JSON.parse(localStorage.getItem(PLACE)) ?? []; } catch { return []; } };
+const keep = (list) => { try { localStorage.setItem(PLACE, JSON.stringify(list)); } catch {} };
+
+async function call(method, path = '', body, key) {
+  let response;
+  try { response = await fetch(`./api/captures${path}`, { method, body, headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(key ? { authorization: `Bearer ${key}` } : {}) } }); } catch { throw new Error('The PedalConnect server does not answer.'); }
+  const answer = await response.json().catch(() => ({}));
+  if (!response.ok) throw Object.assign(new Error(answer.error ?? 'The PedalConnect server does not accept recordings.'), { status: response.status });
+  return answer;
+}
+
+export class Sender {
+  /** changed() is called whenever `state` changes: 'nothing', 'sending', 'sent' or 'failed' (see `error`). */
+  constructor(changed) { this.changed = changed; this.renew(); }
+  /** The next recording is another one. */
+  renew() { this.current = null; this.state = 'nothing'; this.error = ''; this.queue = Promise.resolve(); }
+  set(state, error = '') { this.state = state; this.error = error; this.changed(); }
+  /** text() gives the recording as it is when its turn comes. */
+  send(text) {
+    return this.queue = this.queue.then(async () => {
+      this.set('sending');
+      try {
+        if (this.current) await call('PUT', `/${this.current.id}`, text(), this.current.key);
+        else { this.current = await call('POST', '', text()); keep([...load(), { ...this.current, date: new Date().toISOString().slice(0, 10) }]); }
+        this.set('sent');
+      } catch (error) { this.set('failed', error.message); }
+    });
+  }
+  /** Every recording sent from this browser */
+  get sent() { return load(); }
+  async forget() {
+    await this.queue;
+    for (const { id, key } of load()) { await call('DELETE', `/${id}`, undefined, key).catch((e) => { if (e.status !== 404) throw e; }); keep(load().filter((s) => s.id !== id)); }
+    this.renew(); this.changed();
+  }
+}

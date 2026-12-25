@@ -4,9 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Pain Cave: test your hardware with PedalConnect</title>
-<meta name="description" content="Test a smart trainer, power meter or controller in the browser, compare two power sources, and record a capture.">
+<meta name="description" content="Test a smart trainer, power meter or controller in the browser, step by step, and compare two power sources.">
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="cave.css">
 </head>
 <body>
 <header class="wrap site">
@@ -14,37 +15,14 @@
   <nav aria-label="Main"><a href="./#code">For developers</a><a href="./#devices">Devices</a><a href="cave.html" aria-current="page">Test your hardware</a><a data-repo="" hidden>GitHub</a></nav>
 </header>
 <main class="wrap cave">
-  <section>
-    <h1>The Pain Cave</h1>
-    <p>Connect your hardware, run the tests that suit it, then save the recording. Nothing leaves your computer.</p>
-    <div class="row"><button class="button main" id="add">Connect a device</button><button class="button" id="explore">Connect an unknown device</button><button class="button" id="fake">Try with simulated devices</button></div>
-    <p id="message" role="status"></p>
-    <ul class="devices" id="devices"></ul>
-    <div id="simulated" class="dock row" hidden><label>Power <input type="range" id="simWatts" min="0" max="450" step="10" value="150"></label><label>Cadence <input type="range" id="simCadence" min="0" max="120" step="5" value="85"></label><label><input type="checkbox" id="simHold" style="flex:none;min-width:0"> Hold the cadence, let the road set the power</label></div>
-    <div id="live" hidden><h3>Power, last minute</h3><div class="legend" id="legend"></div><div class="chart"><canvas id="chart" role="img" aria-label="Power of each source over the last minute. The current values are in the list above."></canvas><div class="tip" id="tip" hidden></div></div></div>
-  </section>
-  <div id="now" hidden><div><span id="nowStep"></span><strong id="nowText" aria-live="polite"></strong></div><div class="count" id="count"></div><button class="button" id="cancel">Stop</button></div>
-  <section>
-    <h2>Tests</h2>
-    <div class="tests" id="tests"></div>
-  </section>
-  <section>
-    <h2>Recording</h2>
-    <p>Recording starts with the first device. It holds the bytes your devices send, the commands sent to the trainer, and the notes. Your heart rate is never recorded, and serial numbers are removed from device names. An unknown device may send something personal: read the file before you share it.</p>
-    <form class="row" id="noteForm"><input id="note" size="38" aria-label="Note" placeholder="What you are about to do: left button…"><button class="button">Add a note</button></form>
-    <div class="fields"><label>Brand and model<input id="model"></label><label>Firmware version, if you know it<input id="firmware"></label><label>Anything unusual<input id="remarks"></label></div>
-    <div class="row"><button class="button main" id="save" disabled>Save the recording</button><button class="button" id="look" disabled>Read it here</button><button class="button" id="clear" disabled>Start again</button><span id="size"></span></div>
-    <pre id="preview" tabindex="0" hidden></pre>
-    <p data-share hidden>To help add your device, <a data-repo="/issues/new?title=Capture:%20" hidden>open an issue</a> and attach the file. It will be public.</p>
-  </section>
-  <section>
-    <h2>Open a recording</h2>
-    <p>Reads a file saved here, and compares its power sources.</p>
-    <input type="file" id="open" accept=".json" aria-label="Recording to open">
-    <div id="opened" class="out" aria-live="polite"></div>
-  </section>
+  <aside><h1>The Pain Cave</h1><ol id="steps"></ol><p id="sending" role="status"></p></aside>
+  <div>
+    <div id="live" hidden></div>
+    <section id="step" aria-live="off"></section>
+    <div class="moves" id="moves"></div>
+    <div id="simulated" class="dock row" hidden><strong>Simulated rider</strong><label>Power <input type="range" id="simWatts" min="0" max="450" step="10" value="150"></label><label>Cadence <input type="range" id="simCadence" min="0" max="120" step="5" value="85"></label><button class="button" id="simPress">Press the button asked for</button></div>
+  </div>
 </main>
-<footer><div class="wrap">Close Zwift and the maker’s app before you connect: a trainer often accepts only one of them at a time.</div></footer>
 <script type="module" src="cave.js"></script>
 </body>
 </html>
