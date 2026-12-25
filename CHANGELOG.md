@@ -1,6 +1,10 @@
 # Changelog
 
-## 0.1.0, not on npm yet
+## 0.1.0 — December 25, 2026
+
+First public release on [npm](https://www.npmjs.com/package/pedalconnect/v/0.1.0). The package includes the JavaScript modules and a standalone browser script. The README shows how to install the package, connect a device and display power.
+
+All 41 automated tests passed on Node.js 24.22.2. In a clean project, `npm install pedalconnect` retrieved version 0.1.0 from the public registry. Its integrity matched the tested archive. Both installations loaded the public modules and the standalone script. A simulated trainer reported 180 W at 85 rpm, accepted a 1% slope and returned to 0% on disconnect.
 
 The server now discards the rest of an oversized recording after rejecting it so that later requests on the same connection can finish. The regression test requires an HTTP 413 response and checks that deletion still works. Reproduced the connection reset on Node 24.24.0 with an 8.2 MB upload. The fixed server tests passed 32 consecutive runs.
 

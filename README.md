@@ -2,43 +2,50 @@
 
 Connects smart trainers, power meters, cadence sensors, heart rate straps and controllers to web games. Plain JavaScript, no dependency, MIT license. Try it on [pedalconnect.org](https://pedalconnect.org).
 
-> Version 0.1.0 is a beta. On real devices, it has only been tested with a Wahoo Kickr Bike Shift, Favero Assioma pedals and Zwift Play controllers. It is not on npm yet.
+> Version 0.1.0 is a beta. Real hardware tests so far cover a Wahoo Kickr Bike Shift, Favero Assioma pedals and Zwift Play controllers with older firmware.
 
-## Run it
+## Install
 
 ```bash
-npm start      # http://localhost:8080
+npm install pedalconnect
 ```
 
-- `/`: the presentation, with a small game to ride with a trainer, power meter or Bluetooth cadence sensor. The simulator works without hardware. With cadence alone the demo uses a fixed virtual gear (5.9 m per crank turn). The power display stays blank. A heart rate strap adds a live reading in bpm.
-- `/cave.html`: the Pain Cave. It tests your hardware step by step, compares two power sources and measures the resistance. If the rider agrees, the recording is sent to the server.
-- `/bikes.html`: the smart bikes and their buttons. Press them all, see which answer, and steer.
-- `/compatible.html`: what is tested on a real device, what should work, and what is missing.
-- `/examples/minimal.html`: the smallest game.
-
-Recordings received are kept in `local/captures/`, or in the folder named by `CAPTURES`. `npm run captures` lists them. They cannot be read from outside.
-
-Riders can ask for one email when their device is supported. The server keeps the address in a private `<recording id>.email` file next to the JSON. `npm run captures` marks these requests without printing addresses. Contact the rider manually when support is ready, then remove that file. Cancelling the request or deleting the recording also removes the address.
-
-It needs Chrome or Edge, on https or localhost. Safari and Firefox do not give web pages access to Bluetooth.
+For Bluetooth, serve your game over HTTPS or on localhost and use a browser with Web Bluetooth, such as Chrome or Edge.
 
 ## In a game
 
+Add `<div id="devices"></div>` and `<output id="power"></output>` to your page. In a JavaScript project that resolves npm imports, run this code after those elements exist.
+
 ```js
 import { createRide } from 'pedalconnect';
+import { createPanel } from 'pedalconnect/panel';
 
-const ride = createRide({ actions: { hop: 'Hop', bell: 'Bell' } });
-
-button.onclick = () => ride.add();              // opens the browser's list: it must come from a click
-ride.on('action', (name) => play(name));        // 'hop' or 'bell'
+const ride = createRide();
+const power = document.getElementById('power');
+createPanel(ride, document.getElementById('devices'));
 
 function frame() {
-  const { watts, cadence, steer, brake } = ride.read();
-  ride.setSlope(road.slope);                    // in percent
+  const { watts } = ride.read();
+  power.textContent = ride.source ? `${watts} W` : 'No power reading';
+  requestAnimationFrame(frame);
 }
+requestAnimationFrame(frame);
 ```
 
-A page without modules can load `dist/pedalconnect.js` (made by `npm run build`) and use `PedalConnect.createRide`.
+The panel lets the player connect devices and configure buttons and resistance. For your own menu, call `ride.add()` directly from a click handler to open the browser’s device picker.
+
+In your game loop, read `steer` and `brake` from `ride.read()`. To control resistance, call `ride.setSlope(percent, { speed })` with the road gradient in percent and speed in m/s. When the session ends, stop the loop and call `await ride.close()`.
+
+For a page without modules, copy `node_modules/pedalconnect/dist/pedalconnect.js` into your site and load it with a script tag. Use `PedalConnect.createRide()` and `PedalConnect.createPanel()`.
+
+To let the player assign buttons to game actions, replace the `createRide()` line above with the following code. Your game supplies the `play` function.
+
+```js
+const ride = createRide({ actions: { hop: 'Hop', bell: 'Bell' } });
+ride.on('action', (name) => play(name)); // 'hop' or 'bell'
+```
+
+See the [minimal game](https://github.com/geromey/pedalconnect/blob/main/examples/minimal.html) for a working example with a simulated trainer and a custom action.
 
 ### Options of `createRide`
 
@@ -69,7 +76,7 @@ A page without modules can load `dist/pedalconnect.js` (made by `npm run build`)
 
 A standalone Cycling Speed and Cadence (CSC) sensor supplies cadence from crank turns. Wheel turns alone give no cadence. The ride uses the power source’s cadence first, then another live sensor. Without a fresh reading, cadence returns to `null` after four seconds and heart rate after five.
 
-The demo, Smart bikes and Pain Cave show chainring and sprocket positions when a bike or trainer reports them on the [KICKR gear channel](devices/wahoo-kickr-bike-shift.md#gear). For example, `Chainring 2/2 · Sprocket 3/13` means the second of two chainrings and the third of thirteen sprockets, counting from the easiest. The message gives no tooth counts. In this case `ride.read().gear` returns `{ virtual: false, front: 2, fronts: 2, rear: 3, rears: 13 }`. Virtual gears and devices that send only power, speed or cadence provide no positions.
+The demo, Smart bikes and Pain Cave show chainring and sprocket positions when a bike or trainer reports them on the [KICKR gear channel](https://github.com/geromey/pedalconnect/blob/main/devices/wahoo-kickr-bike-shift.md#gear). For example, `Chainring 2/2 · Sprocket 3/13` means the second of two chainrings and the third of thirteen sprockets, counting from the easiest. The message gives no tooth counts. In this case `ride.read().gear` returns `{ virtual: false, front: 2, fronts: 2, rear: 3, rears: 13 }`. Virtual gears and devices that send only power, speed or cadence provide no positions.
 
 ### Other modules
 
@@ -86,14 +93,32 @@ The demo, Smart bikes and Pain Cave show chainring and sprocket positions when a
 
 The library recognises a smart bike by its Bluetooth name, then by the services only that bike has. The answer is in `device.bike`, or `null`. The browser always makes the rider pick the device in its list first.
 
-Ask the rider when `device.bike` is `null`, and let them correct it: some names are not known for sure. See [devices/smart-bikes.md](devices/smart-bikes.md).
+Ask the rider when `device.bike` is `null`, and let them correct it: some names are not known for sure. See [devices/smart-bikes.md](https://github.com/geromey/pedalconnect/blob/main/devices/smart-bikes.md).
 
 ## Safety
 
 A slope acts on a real machine. The library bounds it, changes it gradually, and goes back to zero when a device is removed or the ride closed. If the page is closed abruptly, going back to zero is only attempted. The library has no fixed-power (ERG) mode.
 
+## Run the demo from the repository
+
+From the root of the [source repository](https://github.com/geromey/pedalconnect), run
+
+```bash
+npm start      # http://localhost:8080
+```
+
+- `/`: the presentation, with a small game to ride with a trainer, power meter or Bluetooth cadence sensor. The simulator works without hardware. With cadence alone the demo uses a fixed virtual gear (5.9 m per crank turn). The power display stays blank. A heart rate strap adds a live reading in bpm.
+- `/cave.html`: the Pain Cave. It tests your hardware step by step, compares two power sources and measures the resistance. If the rider agrees, the recording is sent to the server.
+- `/bikes.html`: the smart bikes and their buttons. Press them all, see which answer, and steer.
+- `/compatible.html`: what is tested on a real device, what should work, and what is missing.
+- `/examples/minimal.html`: the smallest game.
+
+Recordings received are kept in `local/captures/`, or in the folder named by `CAPTURES`. `npm run captures` lists them. They cannot be read from outside.
+
+Riders can ask for one email when their device is supported. The server keeps the address in a private `<recording id>.email` file next to the JSON. `npm run captures` marks these requests without printing addresses. Contact the rider manually when support is ready, then remove that file. Cancelling the request or deleting the recording also removes the address.
+
 ## Devices
 
-See [devices/](devices/README.md). To add yours, see [CONTRIBUTING.md](CONTRIBUTING.md).
+See [devices/](https://github.com/geromey/pedalconnect/blob/main/devices/README.md). To add yours, see [CONTRIBUTING.md](https://github.com/geromey/pedalconnect/blob/main/CONTRIBUTING.md).
 
 PedalConnect is not affiliated with the brands it names. It grew out of WattHattan and of a contribution to Boris Bikes.
