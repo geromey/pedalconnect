@@ -13,9 +13,15 @@ const TESTED = {
 };
 
 const buttons = (b) => (b.key === 'sb200' ? 'The actions set in the Stages app' : b.buttons === b.read ? `All ${b.read} buttons` : b.buttons ? `${b.read} of its ${b.buttons} buttons` : `${b.read} buttons`);
+/** What a rider must do or know before connecting a bike. The rest of what is known is in bikes.html and devices/smart-bikes.md. */
+const FIRST = {
+  tacx: 'Firmware 4.5.0 or later on the Smart.',
+  ride: 'A frame: connect its trainer too.', square: 'A frame: connect its trainer too.',
+  t7: 'Each shifter is a device of its own, and must first be unpaired from the bike in the Cycplus app.',
+};
 const smart = BIKES.map((b) => {
   const ready = b.read > 0; // null: read on an assumption
-  return { key: b.key, title: b.title, ready, note: b.note, gives: ready ? `${buttons(b)}. Steering: ${b.steers}` : 'Power, cadence and slope, if it follows the standard', knows: ready ? PROOF[b.proof] : b.read === null ? 'Its buttons may answer, but nobody has seen what they send. Leaning is not read' : 'We know no way to read its buttons or its steering' };
+  return { key: b.key, title: b.title, ready, note: FIRST[b.key], gives: ready ? `${buttons(b)}. Steering: ${b.steers}` : 'Power, cadence and slope, if it follows the standard', knows: ready ? PROOF[b.proof] : b.read === null ? 'Its buttons may answer, but nobody has seen what they send. Leaning is not read' : 'We know no way to read its buttons or its steering' };
 });
 /** Trainers whose maker or a review says they have FTMS. The sources are in devices/smart-trainers.md. */
 const TRAINERS = [
@@ -57,12 +63,31 @@ const DEVICES = [
 
 const SURE = [PROOF.recorded, PROOF.published, 'The Bluetooth standard', PROOF.described]; // the surest first
 const row = (d) => { const done = TESTED[d.key]; return el('tr', {}, el('td', {}, d.title, el('small', {}, d.note ?? '')), el('td', {}, d.gives), el('td', {}, done ? `Tested on ${done.date}, version ${done.version}${done.what ? `: ${done.what}` : ''}` : d.knows)); };
-function group(id, title, about, list) {
-  const count = el('span', {}, String(list.length));
-  document.getElementById(id).append(el('tr', {}, el('th', { colSpan: 3, scope: 'rowgroup' }, el('h2', {}, `${title} `, count), el('p', {}, about))), ...list.map(row));
+const groups = []; // { head, rows, count, fold: its button if it is folded, open }
+function group(id, title, about, list, folded = false) {
+  const count = el('span', {}, String(list.length)), rows = list.map(row), g = { rows, count, open: !folded };
+  if (folded) g.fold = el('button', { type: 'button', onclick: () => { g.open = !g.open; draw(); } }, `${title} `, count);
+  g.head = el('tr', {}, el('th', { colSpan: 3, scope: 'rowgroup' }, el('h2', {}, ...(folded ? [g.fold] : [`${title} `, count])), el('p', {}, about)));
+  document.getElementById(id).append(g.head, ...rows); groups.push(g);
 }
+
+// --- Search: every word typed must be in the name, as it is on screen ---
+const find = document.getElementById('find'), simple = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9+]+/g, ' ').trim();
+function draw() {
+  const words = simple(find.value).split(' ').filter(Boolean); let all = 0;
+  for (const { head, rows, count, fold, open } of groups) {
+    const fits = rows.filter((r) => { const name = simple(r.cells[0].firstChild.data); return words.every((w) => name.includes(w)); });
+    for (const r of rows) r.hidden = !fits.includes(r) || (!open && !words.length); // a search also looks in what is folded
+    head.hidden = !fits.length && !!words.length; count.textContent = fits.length; all += fits.length;
+    if (fold) { fold.ariaExpanded = String(open || !!words.length); fold.disabled = !!words.length; }
+  }
+  document.getElementById('found').textContent = !words.length ? '' : all ? `${all} ${all === 1 ? 'device' : 'devices'} found` : 'Not in our list. If it has Bluetooth FTMS, it should work: test your hardware.';
+}
+find.oninput = draw;
+
 const tested = DEVICES.filter((d) => TESTED[d.key]), others = DEVICES.filter((d) => !TESTED[d.key]);
 group('tested', 'Compatible and tested', tested.length ? 'Someone has used them for real with PedalConnect.' : 'Nothing yet: the first real tests are starting. Yours can be the first.', tested);
 group('trainers', 'Smart trainers, not tested yet', 'They should work, but nobody has tried them with PedalConnect. Have one? Test your hardware takes five to ten minutes.', others.filter((d) => d.trainer));
 group('waiting', 'Other devices that should work, not tested yet', 'The library reads them, but nobody has tried it with a real one. The surest come first.', others.filter((d) => d.ready && !d.trainer).sort((a, b) => SURE.indexOf(a.knows) - SURE.indexOf(b.knows)));
-group('missing', 'Not integrated yet', 'A recording made in the Pain Cave helps us add them.', others.filter((d) => !d.ready));
+group('missing', 'Not integrated yet', 'A recording made in the Pain Cave helps us add them.', others.filter((d) => !d.ready), true);
+draw();

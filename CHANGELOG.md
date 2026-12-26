@@ -8,6 +8,8 @@ The site is also in French. It follows the language of the browser, a link in th
 
 The page of the smart bikes can also simulate Zwift Play controllers, and no longer asks which bike they are. It is no longer in the menu: a link in the section for developers leads to it.
 
+On a phone, the compatibility page shows one block per device instead of three narrow columns. For smart bikes, it only keeps the notes that matter before connecting. A search finds a device by its name, and the devices not integrated yet are folded.
+
 ## 0.2.0 — December 25, 2026
 
 If your page always shows the menu of `createPanel()`, pass it `{ pause: false }`: a visible menu now keeps the buttons from the game. The default buttons also changed. Both are explained below.
