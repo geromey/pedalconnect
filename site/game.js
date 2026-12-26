@@ -4,6 +4,7 @@ import { createPanel } from './src/panel.js';
 import { createFitRecorder } from './src/fit.js';
 import { createSimulator } from './src/simulator.js';
 import { gearPositions } from './gear.js';
+import { t } from './i18n.js';
 import './config.js';
 
 const $ = (id) => document.getElementById(id);
@@ -74,7 +75,7 @@ function draw(now) {
     g.fillStyle = color(s); g.beginPath(); g.moveTo(X(a), y[0]); g.lineTo(X(a + PART) + 0.6, y[1]); g.lineTo(X(a + PART) + 0.6, tall); g.lineTo(X(a), tall); g.fill();
     g.strokeStyle = 'rgb(22 32 43 / .22)'; g.lineWidth = 1; g.beginPath(); g.moveTo(X(a), y[0]); g.lineTo(X(a), tall); g.stroke();
     g.fillStyle = INK; g.font = "600 18px 'Barlow Condensed', sans-serif"; g.textAlign = 'center';
-    if (tall - Math.max(...y) > 14) g.fillText(`${Math.round(s * 10) / 10}%`, X(a + PART / 2), tall - 8);
+    if (tall - Math.max(...y) > 14) g.fillText(t(`${Math.round(s * 10) / 10}%`), X(a + PART / 2), tall - 8);
   }
   g.strokeStyle = INK; g.lineWidth = 3; g.lineJoin = 'round'; g.beginPath();
   for (let i = first; i <= last; i++) g.lineTo(X(i * PART), Y(i * PART)); g.stroke();

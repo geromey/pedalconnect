@@ -1,6 +1,6 @@
 # AGENTS.md: PedalConnect
 
-Library in plain JavaScript modules, without dependency or build step for its users. The whole project is in English: code, comments, documentation, interface, commit messages.
+Library in plain JavaScript modules, without dependency or build step for its users. The whole project is in English: code, comments, documentation, interface, commit messages. The site is also in French: `site/fr.js` translates what appears on screen.
 
 ## Where things are
 
@@ -21,6 +21,7 @@ Library in plain JavaScript modules, without dependency or build step for its us
 - A slope acts on a real bike. Keep the bounds and the gradual change. For a test on a real one, stay between 0 and 2% and go back to 0%.
 - Live decoding and capture reading go through the same `Reader`: keep it so, or replays prove nothing.
 - Metric units everywhere: watts, rpm, m/s, percent, kg. Convert only for display.
+- A text added or changed on the site, or shown by the library, also changes in `site/fr.js`. Recordings stay in English.
 - Text that comes from a device or a file is never put in the page as HTML.
 - Keep addresses, serial numbers and personal data in `local/`, which Git ignores. Heart rate is health data.
 - Recordings are only sent if the rider agreed, and what `drawStart` in `site/cave.js` promises must stay true. The server cleans them again.

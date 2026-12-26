@@ -8,6 +8,7 @@ import { comparePower, held, measureSlope, settled } from './src/analysis.js';
 import { Finder } from './finder.js';
 import { Sender } from './send.js';
 import { gearText } from './gear.js';
+import { t } from './i18n.js';
 import './config.js';
 
 const $ = (id) => document.getElementById(id), COLORS = ['#1c63c9', '#d9481c'];
@@ -296,8 +297,8 @@ function drawShared() {
     el('p', { role: 'status' }, !agreed ? 'Nothing was sent.' : { nothing: 'Nothing was sent yet.', sending: 'Sending…', sent, failed: `Not sent: ${sender.error}` }[state]));
 }
 async function forget() {
-  if (!confirm('Delete all results and notification addresses sent from this browser?')) return;
-  try { await sender.forget(); email = ''; agreed = agreed && false; draw(); drawSending(); } catch (error) { alert(`Not deleted: ${error.message}`); }
+  if (!confirm(t('Delete all results and notification addresses sent from this browser?'))) return;
+  try { await sender.forget(); email = ''; agreed = agreed && false; draw(); drawSending(); } catch (error) { alert(t(`Not deleted: ${error.message}`)); }
 }
 function save() { const url = URL.createObjectURL(new Blob([text()], { type: 'application/json' })); el('a', { href: url, download: `pedalconnect-${(form.model || 'capture').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.json` }).click(); setTimeout(() => URL.revokeObjectURL(url), 60000); }
 
@@ -368,7 +369,7 @@ function drawChart() {
   const X = (t) => left + (1 - (now - t) / WINDOW) * (w - left - 4), Y = (v) => base - (v / top) * (base - 10);
   g.lineWidth = 1; g.strokeStyle = '#d5dbe0'; g.textAlign = 'right';
   for (let v = 0; v <= top; v += top / 2) { g.beginPath(); g.moveTo(left, Y(v)); g.lineTo(w, Y(v)); g.stroke(); g.fillText(`${v} W`, left - 6, Y(v) + 4); }
-  g.textAlign = 'left'; g.fillText('60 s ago', left, h - 4); g.textAlign = 'right'; g.fillText('now', w - 4, h - 4);
+  g.textAlign = 'left'; g.fillText(t('60 s ago'), left, h - 4); g.textAlign = 'right'; g.fillText(t('now'), w - 4, h - 4);
   const near = [];
   for (const d of shown) {
     g.strokeStyle = colorOf(d); g.lineWidth = 2; g.lineJoin = 'round'; g.beginPath(); let before = null;

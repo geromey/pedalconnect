@@ -7,12 +7,13 @@
 <meta name="description" content="Connect a smart bike, see every button answer, and steer. With the list of smart bikes and what is known of each.">
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
+<script type="module" src="i18n.js" blocking="render"></script>
 <link rel="stylesheet" href="bikes.css">
 </head>
 <body>
 <header class="wrap site">
   <a class="brand" href="./"><svg viewBox="0 0 26 32" aria-hidden="true"><path d="M2 30V13a11 11 0 0 1 22 0v17z" fill="#fff"/><path d="M2 14v-1a11 11 0 0 1 22 0v1z" fill="#ffd100"/><path d="M2 30V13a11 11 0 0 1 22 0v17zM2 14h22" fill="none" stroke="#16202b" stroke-width="2.6"/><path d="M7 25l4-5 3 2.5 5-5" fill="none" stroke="#16202b" stroke-width="2.6"/></svg>PedalConnect</a>
-  <nav aria-label="Main"><a href="./#code">For developers</a><a href="compatible.html">Compatibility</a><a href="bikes.html" aria-current="page">Smart bikes</a><a href="cave.html">Test your hardware</a><a data-repo="" hidden>GitHub</a></nav>
+  <nav aria-label="Main"><a href="./#code">For developers</a><a href="compatible.html">Compatibility</a><a href="bikes.html" aria-current="page">Smart bikes</a><a href="cave.html">Test your hardware</a><a data-repo="" hidden>GitHub</a><a data-language href="?lang=fr" lang="fr">Français</a></nav>
 </header>
 <main class="wrap bikes">
   <h1>Press every button of your smart bike</h1>
@@ -35,7 +36,7 @@
   </section>
   <details id="raw" hidden><summary>What the bike sends, byte by byte</summary><p>The latest messages, without power, cadence and heart rate. Nothing leaves this page.</p><pre id="frames" tabindex="0"></pre></details>
   <section class="all"><h2>Smart bikes and their buttons</h2>
-    <p>Only the Kickr Bike Shift has been tested for real with PedalConnect. The last column says what the reading of the buttons rests on.</p>
+    <p>The bikes tested for real are on the <a href="compatible.html">Compatibility page</a>. The last column says what the reading of the buttons rests on.</p>
     <div class="scroll"><table><thead><tr><th>Bike</th><th class="n">Buttons</th><th class="n">Read here</th><th>Steers with</th><th>Based on</th></tr></thead><tbody id="list"></tbody></table></div>
     <p>Brake levers count as buttons. “?” means that we do not know.</p>
   </section>
