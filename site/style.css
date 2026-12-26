@@ -36,6 +36,7 @@ input, select, textarea { max-width: 100%; font: inherit; color: inherit; backgr
 
 .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 2rem 4rem; align-items: start; }
 pre { margin: 0; padding: 1.25rem 1.4rem; background: var(--ink); color: #f3f5f7; border-radius: 4px; overflow-x: auto; font: 15px/1.6 ui-monospace, 'Cascadia Code', Menlo, monospace; } pre i { font-style: normal; color: #9fb0c0; } pre b { font-weight: 400; color: var(--yellow); }
+.codes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 code { font-family: ui-monospace, 'Cascadia Code', Menlo, monospace; font-size: .92em; }
 .gives { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 2rem 3rem; margin-top: 2rem; } .gives p { margin: .4rem 0 0; }
 .scroll { overflow-x: auto; } table { border-collapse: collapse; width: 100%; margin-top: 1.25rem; } th, td { text-align: left; padding: .7rem 1rem .7rem 0; border-bottom: 1px solid var(--line); vertical-align: top; } th { font-weight: 600; } td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; padding-right: 0; padding-left: 1rem; }

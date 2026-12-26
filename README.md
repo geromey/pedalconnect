@@ -14,7 +14,7 @@ For Bluetooth, serve your game over HTTPS or on localhost and use a browser with
 
 ## In a game
 
-Add `<div id="devices"></div>` and `<output id="power"></output>` to your page. In a JavaScript project that resolves npm imports, run this code after those elements exist.
+Add `<div id="devices"></div>` and `<output id="power"></output>` to your page. In a JavaScript project that resolves npm imports, such as one made with Vite, run this code after those elements exist.
 
 ```js
 import { createRide } from 'pedalconnect';
@@ -111,16 +111,30 @@ The file is marked as virtual cycling. `encodeFit(points)` writes a file from yo
 |---|---|
 | `add()`, `remove(device)`, `close()` | Devices. `add()` resolves to the device, or to `null`: `message` then says why |
 | `choose(device, key)` | The rider says which bike it is, if `device.bike` is wrong or `null`. `key` comes from `BIKES` |
+| `explore(device)` | Listens to every channel of a connected device, to record what the library does not read. `add({ explore: true })` does the same while connecting, and accepts any device |
 | `devices`, `supported`, `adding`, `message` | State. A device has `name`, `kinds`, `connected`, `controllable`, `bike`, `notes` |
-| `read()` | `{ pedals, watts, cadence, heartRate, steer, brake, gear }`. `cadence` and `heartRate` are `null` if nothing measures them |
+| `read()` | `{ pedals, watts, cadence, heartRate, steer, brake, gear }`. `cadence` and `heartRate` are `null` if nothing measures them. `steer` goes from -1 (left) to 1 (right), `brake` from 0 to 1 |
 | `source` | Current power meter or trainer, or `null` when no watts are available. A measured 0 W still has a source |
 | `holding(action)` | Whether a held action is on |
 | `unplaced` | The game's actions that no button of the connected devices does |
 | `paused`, `pauseWhile(says)` | Buttons, steering and braking do not reach the game while `says()` is true. Returns a function that ends it |
 | `setSlope(percent, { speed })` | Slope under the rider. `speed`, in m/s, makes virtual gears more accurate |
-| `set({ slopeScale, virtualGears, realGear })` | The player's settings |
+| `slope`, `controllable` | The slope asked of the trainer, after the player's setting and the bounds. Whether a connected trainer accepts it |
+| `gear`, `virtual`, `shift(step)` | The gear, or `null`. Virtual gears give `{ virtual: true, number: 12, count: 24, ratio: 2.4 }`; a bike's own are described below. `virtual` says whether virtual gears are on, and `shift(1)` or `shift(-1)` changes them |
+| `settings`, `set({ slopeScale, virtualGears, realGear })` | The player's settings: `slopeScale` from 0 to 1, `virtualGears` on or off, `realGear` the gear the chain stays on, such as `'34x14'` |
 | `bind(button, press, longPress)` | What a button does. `bind(button)` goes back to the default |
-| `on(event, listener)` | `change`, `action`, `hold`, `button`, `lost`, `gear`, `data`, `frame`. Returns a function that stops listening |
+| `on(event, listener)` | See the events below. Returns a function that stops listening |
+
+| Event | Listener receives | When |
+|---|---|---|
+| `change` | nothing | Devices, messages or settings changed |
+| `action` | `name` | An action was pressed |
+| `hold` | `name, on` | A held action, steering or brake button starts or ends |
+| `button` | `id, down, device` | Any button, such as `'play.R.A'`. Without `device` when it is released because the device is gone |
+| `lost` | `device` | The connection dropped. The library tries again by itself |
+| `gear` | `gear` | A virtual gear changed |
+| `data` | `device, kind` | A device sent something the library reads |
+| `frame` | `{ device, channel, bytes, out }` | Raw bytes. `out` is `true` for a command sent to the device |
 
 A standalone Cycling Speed and Cadence (CSC) sensor supplies cadence from crank turns. Wheel turns alone give no cadence. The ride uses the power source’s cadence first, then another live sensor. Without a fresh reading, cadence returns to `null` after four seconds and heart rate after five.
 
@@ -134,6 +148,8 @@ The demo, Smart bikes and Pain Cave show chainring and sprocket positions when a
 |---|---|
 | `Motion`, from `pedalconnect` | Turns watts into speed, for a game without its own physics |
 | `BIKES`, `PROOF`, `findBike(name)`, from `pedalconnect` | The smart bikes, how many buttons each has, and what their reading rests on |
+| `LAYOUTS`, from `pedalconnect`; `everyButton(layout)`, `layoutsOf(devices)`, from `pedalconnect/buttons` | The buttons of each controller and their identifiers, for `bind()` and the `buttons` of an action |
+| `VERSION`, from `pedalconnect` | The version of the library |
 | `pedalconnect/panel` | A ready-made menu: `createPanel(ride, element, { recorder, pause })`, both optional |
 | `pedalconnect/fit` | Records the ride and writes a FIT file: `createFitRecorder(ride)` |
 | `pedalconnect/simulator` | Devices that do not exist: `createSimulator()` |

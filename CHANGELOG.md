@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+The site now shows how to install the package from npm. The README lists the public calls it left out (`explore`, `slope`, `controllable`, `gear`, `virtual`, `shift`, `settings`) and what each event gives. The library itself does not change.
+
 ## 0.2.0 — December 25, 2026
 
 If your page always shows the menu of `createPanel()`, pass it `{ pause: false }`: a visible menu now keeps the buttons from the game. The default buttons also changed. Both are explained below.
