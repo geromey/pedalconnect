@@ -34,7 +34,8 @@ test('what changes in a text is kept, or translated too', () => {
   assert.equal(plain('Easy pace, steady, 60 s'), 'Allure facile, régulière, 60 s');
   assert.equal(plain('2% slope. Same gear, same cadence, 25 s'), 'Pente de 2 %. Même vitesse, même cadence, 25 s');
   assert.equal(plain('All 12 buttons. Steering: Inner buttons'), 'Les 12 boutons. Direction : Boutons intérieurs');
-  assert.equal(plain('Tested on 2026-12-25, version 0.1.0: all buttons and both paddles'), 'Testé le 25/12/2026, version 0.1.0 : tous les boutons et les deux palettes');
+  assert.equal(plain('Tested on 2026-12-25, version 0.1.0: 10 buttons and 2 paddles'), 'Testé le 25/12/2026, version 0.1.0 : 10 boutons et 2 palettes');
+  assert.equal(plain('Tested on 2026-12-25, version 0.1.0'), 'Testé le 25/12/2026, version 0.1.0');
   assert.equal(plain('Two power sources: Assioma: 1.6% less than KICKR.'), 'Deux sources de puissance : Assioma : 1,6 % de moins que KICKR.');
   assert.equal(plain('Not sent: Too many recordings. Try again later. The recording is still here.'), 'Non envoyé : Trop d’enregistrements. Réessayez plus tard. L’enregistrement est toujours ici.');
   assert.equal(plain('Left: next to the Bell'), 'Gauche : next to the Bell'); // the rider's own words

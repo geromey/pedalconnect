@@ -3,12 +3,13 @@ import { BIKES, PROOF } from './src/index.js';
 import { el } from './src/panel.js';
 import './config.js';
 
-/** Devices someone has used for real with this library, by key: { date: '2026-12-31', version: '0.1.0', what: 'Buttons and steering' }. Nothing else counts as tested. */
+/** Devices someone has used for real with this library, by key: { date: '2026-12-31', version: '0.1.0' }. Nothing else counts as tested.
+ *  what: only if the page does not say it already, such as how many buttons. The details are in devices/. */
 const TESTED = {
-  'kickr-shift': { date: '2026-12-25', version: '0.1.0', what: 'power, cadence and all 12 buttons. The resistance follows the slope, to be measured again with the new test' },
-  tacx: { date: '2026-12-25', version: '0.1.0', what: 'power, cadence, gear and the two inner buttons, on a Neo Bike Smart T8000. The resistance follows the slope, its exact strength to be confirmed' },
-  assioma: { date: '2026-12-25', version: '0.1.0', what: 'power and cadence, 1.6% below a Kickr Bike Shift' },
-  play: { date: '2026-12-25', version: '0.1.0', what: 'all buttons and both paddles' },
+  'kickr-shift': { date: '2026-12-25', version: '0.1.0' },
+  tacx: { date: '2026-12-25', version: '0.1.0' },
+  assioma: { date: '2026-12-25', version: '0.1.0' },
+  play: { date: '2026-12-25', version: '0.1.0', what: '10 buttons and 2 paddles' },
 };
 
 const buttons = (b) => (b.key === 'sb200' ? 'The actions set in the Stages app' : b.buttons === b.read ? `All ${b.read} buttons` : b.buttons ? `${b.read} of its ${b.buttons} buttons` : `${b.read} buttons`);
@@ -30,7 +31,7 @@ const TRAINERS = [
   ['jetblack', 'JetBlack Victory and Volt V2'],
   ['van-rysel', 'Van Rysel D100 and D500', 'One owner of a D500 reports that another app found no slope control.'],
   ['magene', 'Magene T300, T300 Plus and T600'],
-].map(([key, title, note]) => ({ key, title, note, trainer: true, ready: true, gives: 'Power, cadence, slope', knows: 'Has Bluetooth FTMS, says its maker or a review' }));
+].map(([key, title, note]) => ({ key, title, note, trainer: true, ready: true, gives: 'Power, cadence, slope', knows: 'Bluetooth FTMS' }));
 const DEVICES = [
   ...TRAINERS,
   ...smart,
@@ -55,7 +56,7 @@ const DEVICES = [
 ];
 
 const SURE = [PROOF.recorded, PROOF.published, 'The Bluetooth standard', PROOF.described]; // the surest first
-const row = (d) => { const done = TESTED[d.key]; return el('tr', {}, el('td', {}, d.title, el('small', {}, d.note ?? '')), el('td', {}, d.gives), el('td', {}, done ? `Tested on ${done.date}, version ${done.version}: ${done.what}` : d.knows)); };
+const row = (d) => { const done = TESTED[d.key]; return el('tr', {}, el('td', {}, d.title, el('small', {}, d.note ?? '')), el('td', {}, d.gives), el('td', {}, done ? `Tested on ${done.date}, version ${done.version}${done.what ? `: ${done.what}` : ''}` : d.knows)); };
 function group(id, title, about, list) {
   const count = el('span', {}, String(list.length));
   document.getElementById(id).append(el('tr', {}, el('th', { colSpan: 3, scope: 'rowgroup' }, el('h2', {}, `${title} `, count), el('p', {}, about))), ...list.map(row));
