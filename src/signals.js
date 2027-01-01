@@ -149,6 +149,12 @@ export function readPad(view) {
     out[side] = signed(f.get(8) ?? 0);
     return out;
   }
+  if (bytes[0] === 0x37) { // first Zwift Click: + then −
+    const f = new Map(fields(body));
+    if (f.get(1) === 0) out.down.add('R.side');
+    if (f.get(2) === 0) out.down.add('L.side');
+    return out;
+  }
   if (bytes[0] !== 0x23) return null;
   const paddle = (group) => { const f = new Map(fields(group)), side = 'LR'[f.get(1) ?? 0]; if (side) out[side] = signed(f.get(2) ?? 0); };
   for (const [number, value] of fields(body)) {
@@ -157,6 +163,12 @@ export function readPad(view) {
     if (number === 3) paddle(value);
   }
   return out;
+}
+
+/** Zwift controllers -> true for a message about their lock: ff 03 asks Zwift to unlock them, ff 05 00 ea 05 or fa 05 says they stop. The first may also come from one that is unlocked. */
+export function readLock(view) {
+  const [a, b, c, d, e] = new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
+  return a === 0xff && (b === 3 || (b === 5 && c === 0 && (d === 0xea || d === 0xfa) && e === 5));
 }
 
 /** Command that makes a trainer feel a road: slope in percent, rolling resistance, air drag in kg/m. No wind. */

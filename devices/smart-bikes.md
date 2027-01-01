@@ -14,6 +14,7 @@ What we found in December 2026. **Only the Kickr Bike Shift and the Tacx Neo Bik
 | Elite Square | 20 | 20 | X and circle | Published format |
 | Muov | 16 | Unknown | Leaning, format unknown | Zwift service seen in a scan, never a press |
 | Cycplus T7 | Unknown | 8 | Arrows | Frames published by one project |
+| [Zwift Click v2](zwift-click.md), which is not a bike | 10 | 10 | Left and right arrows | Recorded frames |
 | Wattbike Atom, AtomX, Proton | 6 | 0 | No known way | Nothing |
 | Zycle ZBike | Unknown | 0 | No known way | Nothing |
 | Technogym Ride | Unknown | 0 | In no app | Nothing |

@@ -18,6 +18,8 @@ The link to the documentation now says that it leads to GitHub, and opens in a n
 
 `pedalconnect/overlay` shows the rider's figures along the top of a game, as e-cycling platforms do: heart rate, cadence, watts, speed, distance, time and gear, and the slope if the game gives it. `createOverlay(ride, element)` adds it, and `figures()` gives its texts to a game that draws its own. It comes from Boris Bikes, with metric units by default. The smallest game uses it, and its page is wider. On the home page it replaces the boxes of figures, and the rider of the preview feeds it. Tested on January 1, 2027 with its automated tests, and in Chromium on Linux with simulated devices at desktop and phone widths; not with a real device.
 
+Zwift Click: the library reads both versions, ten buttons on the second one and two on the first. The arrows steer, + and − shift, and the letters have the same place as on Zwift Play. The second version is two devices, and Zwift locks the left one: the rider opens it in the Zwift app about once a day, and the library says so when the controller mentions its lock. It does not get around the lock. The page of the smart bikes simulates a pair. Tested on January 1, 2027 with automated tests, on frames that another project recorded on a real pair; nobody has used one with PedalConnect yet.
+
 ## 0.2.0 — December 25, 2026
 
 If your page always shows the menu of `createPanel()`, pass it `{ pause: false }`: a visible menu now keeps the buttons from the game. The default buttons also changed. Both are explained below.

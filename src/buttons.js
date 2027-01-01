@@ -75,6 +75,13 @@ export const LAYOUTS = [
     free: ['R.A', 'R.B', 'R.Y', 'R.Z', 'L.up', 'L.down', 'R.side3', 'L.side3', 'L.left', 'L.right', 'R.side', 'R.side2', 'L.side', 'L.side2'],
     places: { jump: 'R.A', map: 'R.B', view: 'R.Y', bell: 'R.Z', lookUp: 'L.up', lookDown: 'L.down' }, again: { 'R.side3': 'R.A', 'L.side3': 'R.Z' }, keeps: 'Turns the controller on and off',
   },
+  {
+    key: 'click', title: 'Zwift Click', about: 'The arrows are on the left controller, the letters on the right one.',
+    names: { ...PAD, 'L.side': 'Left, −', ...LETTERS, 'R.side': 'Right, +' },
+    usual: { 'L.left': 'left', 'L.right': 'right', 'R.side': 'gearUp', 'L.side': 'gearDown' }, fixed: {},
+    free: ['R.A', 'R.B', 'R.Y', 'R.Z', 'L.up', 'L.down', 'L.left', 'L.right', 'R.side', 'L.side'],
+    places: { jump: 'R.A', map: 'R.B', view: 'R.Y', bell: 'R.Z', lookUp: 'L.up', lookDown: 'L.down' },
+  },
 ];
 
 /** The layouts of the devices connected now, each once */

@@ -110,6 +110,7 @@ test('common actions have the places they have in WattHattan', () => {
   const look = (name) => ({ name, hold: true }), { buttons } = createRide({ storage: null, actions: { hop: 'Hop', view: 'View', bell: 'Bell', map: 'Map', lookUp: look('Up'), lookDown: look('Down') } });
   const EXPECTED = {
     kickr: { 0: ['brake', 'none'], 6: ['brake', 'none'], 1: ['hop', 'map'], 2: ['bell', 'view'], 5: ['left', 'none'], 8: ['lookUp', 'none'], 7: ['lookDown', 'none'], 11: ['right', 'none'] },
+    click: { 'L.up': ['lookUp', 'none'], 'L.down': ['lookDown', 'none'], 'L.left': ['left', 'none'], 'L.right': ['right', 'none'], 'L.side': ['gearDown', 'none'], 'R.Y': ['view', 'none'], 'R.Z': ['bell', 'none'], 'R.A': ['hop', 'none'], 'R.B': ['map', 'none'], 'R.side': ['gearUp', 'none'] },
     play: { 'L.up': ['gearUp', 'lookUp'], 'L.down': ['gearDown', 'lookDown'], 'L.left': ['left', 'none'], 'L.right': ['right', 'none'], 'L.side': ['bell', 'none'], 'R.Y': ['view', 'none'], 'R.Z': ['bell', 'none'], 'R.A': ['hop', 'none'], 'R.B': ['map', 'none'], 'R.side': ['hop', 'none'] },
   };
   for (const [key, all] of Object.entries(EXPECTED)) for (const [button, does] of Object.entries(all)) assert.deepEqual(buttons.does(`${key}.${button}`), does, `${key}.${button}`);
@@ -188,6 +189,24 @@ test('buttons are listed in the same order for both hands, and none is left out'
 test('a Cycplus T7 is two devices', async () => {
   const { sim, ride } = await setup(['t7-left', 't7-right']);
   sim.press('t7.L.3', true); await pass(1000); assert.equal(ride.read().steer, -1); sim.press('t7.R.3', true); await pass(1000); assert.equal(ride.read().steer, 0); sim.press('t7.L.3', false); assert.equal(ride.read().steer, 1);
+});
+
+test('a Zwift Click is two devices, and a press that both of them say acts once', async () => {
+  const { sim, ride, log } = await setup(['click-left', 'click-right'], { actions: { hop: 'Hop' } }), heard = new Set(), [layout] = layoutsOf(ride.devices);
+  ride.on('button', (id, down) => { if (down) heard.add(id); });
+  sim.press('click.R.A', true); await pass(100); sim.press('click.R.A', false); assert.deepEqual(log, [['action', 'hop']]);
+  for (const { id } of everyButton(layout)) { sim.press(id, true); sim.press(id, false); }
+  assert.deepEqual([...heard].sort(), everyButton(layout).map((b) => b.id).sort());
+  for (const [id, way] of [['click.L.left', -1], ['click.L.right', 1]]) { sim.press(id, true); await pass(1000); assert.equal(ride.read().steer, way); sim.press(id, false); assert.equal(ride.read().steer, 0); }
+});
+
+test('the rider is told about the lock of a Zwift Click, once', async () => {
+  const { SimDevice } = await import('../src/simulator.js'), { CHANNEL } = await import('../src/signals.js'), { sim, ride } = await setup(['click-left']), [device] = ride.devices;
+  let changes = 0; ride.on('change', () => changes++);
+  for (let i = 0; i < 2; i++) sim.devices['click-left'].channels[CHANNEL.zwiftAnswers].say([0xff, 3, 0, 1]);
+  assert.equal(changes, 1); assert.equal(device.notes.length, 1); assert.match(device.notes[0], /Zwift app/); assert(device.connected);
+  const hidden = new SimDevice('Zwift Click', {}), { ride: other } = await setup([]);
+  assert.equal(await during(other.add({ bluetooth: { requestDevice: async () => hidden } })), null); assert.match(other.message, /^Zwift Click does not show its buttons/);
 });
 
 test('the rider can say which bike it is, and a plain trainer is never greeted as a controller', async () => {

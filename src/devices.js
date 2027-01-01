@@ -1,5 +1,5 @@
 // The rider's Bluetooth devices: choosing them, listening to them, and getting them back after a dropout.
-import { SERVICE, CHANNEL, short } from './signals.js';
+import { SERVICE, CHANNEL, short, readLock } from './signals.js';
 import { Reader } from './reader.js';
 import { Trainer } from './trainer.js';
 import { BIKES, bikeOf, findBike, layoutOf } from './bikes.js';
@@ -10,6 +10,9 @@ const FILTERS = [...[SERVICE.trainer, SERVICE.power, SERVICE.csc, SERVICE.heart,
 const OTHERS = [0x180f, '6e40fec1-b5a3-f393-e0a9-e50e24dcca9e'];
 // Services that only serve for buttons, looked for on every device
 const BUTTONS = { wahoo: CHANNEL.wahooButtons, stages: CHANNEL.stagesButtons, elite: CHANNEL.eliteButtons, tacx: CHANNEL.tacxButtons, open: CHANNEL.openButtons };
+// Zwift's lock is left alone: only its app opens it
+const LOCK = 'If its buttons stop answering, Zwift has locked it: remove it here, connect it in the Zwift app, close Zwift, then add it again';
+const ZWIFT = new Set([short(CHANNEL.zwiftButtons), short(CHANNEL.zwiftAnswers)]);
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export class Device {
@@ -145,7 +148,7 @@ export class Devices {
     if (!device.kinds.size || device.bike?.speaks.zwift) for (const id of [SERVICE.zwift, SERVICE.zwiftOld]) if (await buttons('zwift', id, (s) => this.greet(s, listen))) break;
     if (device.bike?.speaks.serial) await buttons('serial', SERVICE.serial, (s) => listen(s, CHANNEL.serial));
     if (device.explore) await this.listenToAll(device, server);
-    if (!device.kinds.size && !device.explore) throw Object.assign(new Error(`${device.name} sends nothing that PedalConnect understands yet.`), { friendly: true });
+    if (!device.kinds.size && !device.explore) throw Object.assign(new Error(device.bike?.speaks.zwift ? `${device.name} does not show its buttons. Zwift may have locked it: connect it in the Zwift app, close Zwift, then try again.` : `${device.name} sends nothing that PedalConnect understands yet.`), { friendly: true });
     if (!gatt.connected) throw new Error('The device went away.');
     device.connected = true;
     if (device.trainer) this.on.ready(device, device.trainer);
@@ -205,6 +208,7 @@ export class Devices {
 
   hear(device, channel, view) {
     this.on.frame({ device, channel, bytes: bytesOf(view) });
+    if (ZWIFT.has(channel) && !device.notes.includes(LOCK) && readLock(view)) { device.notes.push(LOCK); this.on.changed(); }
     const { reader } = device, before = new Set(reader.down), shown = device.layouts[0], kind = reader.read(channel, view, performance.now());
     if (!kind) return;
     for (const id of before) if (!reader.down.has(id)) this.on.button(id, false, device);

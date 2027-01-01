@@ -130,6 +130,9 @@ export function createSimulator({ choose = (devices) => devices[0] } = {}) {
   const square = new SimDevice('SQUARE (simulated)', { [service.elite]: { [ids.eliteButtons]: null } });
   const [t7left, t7right] = ['L', 'R'].map((side) => new SimDevice(`T7H-${side} (simulated)`, { [service.serial]: { [ids.serial]: null } }));
 
+  // Zwift Click: what is pressed on the right one also comes from the left one, as on a real pair
+  const [clickLeft, clickRight] = ['L', 'R'].map(() => { const pod = new SimDevice('Zwift Click (simulated)', zwiftParts(() => pod)); return pod; });
+
   // The plates under the front wheel. The Sterzo stays silent until it gets the right answer to its question, always the same one here.
   let unlocked = false;
   const sterzo = new SimDevice('STERZO (simulated)', { [service.elite]: { [ids.eliteAngle]: null, [ids.eliteAnswers]: null, [ids.eliteSend]: (bytes) => {
@@ -139,7 +142,7 @@ export function createSimulator({ choose = (devices) => devices[0] } = {}) {
   } } });
   const rizer = new SimDevice('RIZER (simulated)', { [service.elite]: { [ids.eliteAngle]: null } });
 
-  const devices = { trainer, bike, pedals, cadence, strap, controllers, ride: frame, muov, 'kickr-pro': pro, sb20, sb200, tacx, square, 't7-left': t7left, 't7-right': t7right, sterzo, rizer };
+  const devices = { trainer, bike, pedals, cadence, strap, controllers, ride: frame, muov, 'kickr-pro': pro, sb20, sb200, tacx, square, 't7-left': t7left, 't7-right': t7right, 'click-left': clickLeft, 'click-right': clickRight, sterzo, rizer };
   const held = {}, mask = (names) => [...names].reduce((sum, bit) => sum + 2 ** bit, 0);
   const varint = (n) => { const out = []; do { out.push((n % 128) | (n > 127 ? 128 : 0)); n = Math.floor(n / 128); } while (n); return out; };
   const sayRide = () => { for (const d of [frame, muov]) if (d.greeted) d.channels[ids.zwiftButtons].say([0x23, 8, ...varint(2 ** 32 - 1 - mask([...(held.ride ?? [])].map((name) => ZWIFT_BITS[name]))), ...['L', 'R'].flatMap((side, i) => { const value = zigzag(pads.play[side]); return [0x1a, 3 + value.length, 8, i, 0x10, ...value]; })]); };
@@ -153,6 +156,7 @@ export function createSimulator({ choose = (devices) => devices[0] } = {}) {
     open: (button, on) => sb200.channels[ids.openButtons].say([1, button, on ? 1 : 0]),
     t7: (name, on, all) => { const [side] = name, now = mask([...all].filter((n) => n[0] === side).map((n) => n.slice(2))) + (side === 'R' ? 128 : 0); (side === 'L' ? t7left : t7right).channels[ids.serial].say([0xaa, 0, now, (0xaa + now) & 255]); },
     ride: sayRide,
+    click: (name, on, all) => { for (const pod of name[0] === 'L' ? [clickLeft] : [clickLeft, clickRight]) if (pod.greeted) pod.channels[ids.zwiftButtons].say([0x23, 8, ...varint(2 ** 32 - 1 - mask([...all].filter((n) => pod === clickLeft || n[0] === 'R').map((n) => ZWIFT_BITS[n])))]); },
   };
   const matches = (device, { filters, acceptAllDevices }) => acceptAllDevices || filters.some((f) => (f.services ?? []).every((s) => device.offers(s)) && (!f.namePrefix || device.name.startsWith(f.namePrefix)));
   return {

@@ -55,7 +55,7 @@ Name your actions, the most important one first. On each device, the buttons are
 
 1. The buttons you ask for with `buttons`.
 2. Steering, braking and gears, on their usual buttons.
-3. Common actions, which have the same place in every game: `jump` or `hop`, `bell` or `horn`, `view`, `map`, `lookUp`, `lookDown`. On Zwift Play, A jumps, Z rings, Y changes the view and B opens the map.
+3. Common actions, which have the same place in every game: `jump` or `hop`, `bell` or `horn`, `view`, `map`, `lookUp`, `lookDown`. On Zwift Play, and on Zwift Click after version 0.2.0, A jumps, Z rings, Y changes the view and B opens the map.
 4. Your other actions, on the buttons left.
 5. If there are not enough buttons, long presses. A long press delays the normal press of its button until the release, so `jump`, or your first action without it, is the last to get one.
 

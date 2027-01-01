@@ -13,7 +13,7 @@ const heard = new Set(), down = new Set(), keys = new Map(), extra = new Map(); 
 let sim = null, shown = null;
 
 // --- Devices ---
-const SIMULATED = { 'kickr-shift': ['bike'], 'kickr-pro': ['kickr-pro'], sb20: ['sb20'], sb200: ['sb200'], tacx: ['tacx'], ride: ['ride'], square: ['square'], t7: ['t7-left', 't7-right'], play: ['controllers'] };
+const SIMULATED = { 'kickr-shift': ['bike'], 'kickr-pro': ['kickr-pro'], sb20: ['sb20'], sb200: ['sb200'], tacx: ['tacx'], ride: ['ride'], square: ['square'], t7: ['t7-left', 't7-right'], click: ['click-left', 'click-right'], play: ['controllers'] };
 $('which').append(...BIKES.filter((b) => SIMULATED[b.key]).map((b) => el('option', { value: b.key }, b.title)), el('option', { value: 'play' }, 'Zwift Play'));
 $('real').onclick = () => ride.add(); $('other').onclick = () => ride.add({ explore: true });
 $('fake').onclick = async () => {
@@ -24,7 +24,7 @@ $('fake').onclick = async () => {
 const simulated = () => !!sim && ride.devices.some((d) => Object.values(sim.devices).includes(d.bluetooth));
 
 function deviceRow(d) {
-  const bike = d.bike, asks = !/^zwift play/i.test(d.name) && (d.kinds.has('trainer') || d.kinds.has('power') || d.kinds.has('buttons') || d.explore); // controllers are not a bike
+  const bike = d.bike, asks = !/^zwift (play|click)/i.test(d.name) && (d.kinds.has('trainer') || d.kinds.has('power') || d.kinds.has('buttons') || d.explore); // controllers are not a bike
   const pick = el('select', { onchange: () => ride.choose(d, pick.value || null) }, el('option', { value: '' }, bike || d.chosen ? 'Not in this list' : 'Choose your bike…'), ...BIKES.map((b) => el('option', { value: b.key, selected: b === bike }, b.title)));
   const says = !d.connected ? 'Lost. Trying again…' : bike ? [d.chosen ? `You chose the ${bike.title}.` : `Recognised: ${bike.title}.`, bike.read !== 0 || d.layouts.length ? '' : 'We know no way to read its buttons yet.', bike.note].filter(Boolean).join(' ') : d.chosen || !asks ? about(d) : `${about(d)}. We did not recognise this bike: tell us which one it is.`;
   return el('li', {}, el('div', { className: 'who' }, el('strong', {}, d.name), el('small', {}, says)), ...(asks ? [el('label', {}, bike && !d.chosen ? 'Another bike?' : 'Your bike', pick)] : []), el('button', { type: 'button', className: 'button', onclick: () => ride.remove(d), ariaLabel: `Remove ${d.name}` }, 'Remove'));

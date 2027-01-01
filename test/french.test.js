@@ -39,6 +39,8 @@ test('what changes in a text is kept, or translated too', () => {
   assert.equal(plain('Two power sources: Assioma: 1.6% less than KICKR.'), 'Deux sources de puissance : Assioma : 1,6 % de moins que KICKR.');
   assert.equal(plain('Not sent: Too many recordings. Try again later. The recording is still here.'), 'Non envoyé : Trop d’enregistrements. Réessayez plus tard. L’enregistrement est toujours ici.');
   assert.equal(plain('Left: next to the Bell'), 'Gauche : next to the Bell'); // the rider's own words
+  assert.equal(plain('Buttons. If its buttons stop answering, Zwift has locked it: remove it here, connect it in the Zwift app, close Zwift, then add it again'), 'Boutons. Si ses boutons ne répondent plus, Zwift l’a verrouillé : retirez-le ici, connectez-le dans l’application Zwift, fermez Zwift, puis ajoutez-le de nouveau');
+  assert.equal(plain('Zwift Click does not show its buttons. Zwift may have locked it: connect it in the Zwift app, close Zwift, then try again.'), 'Zwift Click ne montre pas ses boutons. Zwift l’a peut-être verrouillé : connectez-le dans l’application Zwift, fermez Zwift, puis réessayez.');
   assert.equal(plain('+1.2%'), '+1,2 %');
   assert.equal(t('  Remove '), '  Retirer ');
   assert.equal(t('Some Device 4.2.1'), 'Some Device 4.2.1');

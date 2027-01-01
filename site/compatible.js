@@ -18,6 +18,7 @@ const FIRST = {
   tacx: 'Firmware 4.5.0 or later on the Smart.',
   ride: 'A frame: connect its trainer too.', square: 'A frame: connect its trainer too.',
   t7: 'Each shifter is a device of its own, and must first be unpaired from the bike in the Cycplus app.',
+  click: 'These are two devices: add both. Zwift locks the left one: connect it in the Zwift app about once a day, then close Zwift.',
 };
 const smart = BIKES.map((b) => {
   const ready = b.read > 0; // null: read on an assumption
@@ -44,12 +45,12 @@ const DEVICES = [
   { key: 'assioma', title: 'Favero Assioma pedals', ready: true, gives: 'Power, cadence', knows: PROOF.recorded },
   { key: 'play', title: 'Zwift Play, older firmware', ready: true, gives: 'Buttons, steering, braking', knows: PROOF.recorded },
   { key: 'play-new', title: 'Zwift Play, recent firmware', ready: true, gives: 'Buttons, steering, braking', knows: PROOF.published },
+  { key: 'click-old', title: 'Zwift Click, first version', ready: true, gives: 'Its two buttons', knows: PROOF.described },
   { key: 'ftms', title: 'Other trainers with Bluetooth FTMS', ready: true, gives: 'Power, cadence, slope', knows: 'The Bluetooth standard' },
   { key: 'power', title: 'Other Bluetooth power meters', ready: true, gives: 'Power, cadence', knows: 'The Bluetooth standard' },
   { key: 'cadence', title: 'Bluetooth cadence sensors (CSC)', ready: true, gives: 'Cadence from crank turns', knows: 'The Bluetooth standard' },
   { key: 'heart', title: 'Bluetooth heart rate straps', ready: true, gives: 'Heart rate', knows: 'The Bluetooth standard' },
   { key: 'ride-new', title: 'Zwift Ride, second version', gives: 'Nothing until Zwift has unlocked it', knows: 'It stays silent for other apps' },
-  { key: 'click', title: 'Zwift Click', gives: 'Nothing yet', knows: 'Not looked into' },
   { key: 'sterzo', title: 'Elite Sterzo Smart, steering plate', note: 'The first Sterzo, without “Smart”, has no Bluetooth.', ready: true, gives: 'Steering', knows: PROOF.described },
   { key: 'rizer', title: 'Elite Rizer, steering and slope', note: 'PedalConnect does not raise the wheel.', ready: true, gives: 'Steering', knows: PROOF.described },
   { key: 'turn-block', title: 'JetBlack Smart Turn Block, steering plate', gives: 'Nothing yet', knows: 'It uses Bluetooth, but we have not found its format' },

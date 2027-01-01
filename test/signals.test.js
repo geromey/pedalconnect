@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { short, readBike, readPower, cadenceBetween, readHeart, readGear, readKickrButtons, readPad, slopeCommand } from '../src/signals.js';
-import { CHANNEL } from '../src/signals.js';
+import { CHANNEL, readLock } from '../src/signals.js';
 import { Reader } from '../src/reader.js';
 import { BIKES, PROOF, findBike } from '../src/bikes.js';
 
@@ -60,6 +60,14 @@ test('Zwift controllers', () => {
   const recent = readPad(view('23 08 ef ff ff ff 0f 1a 05 08 01 10 c7 01'));
   assert.deepEqual([[...recent.down], recent.R], [['R.A'], -100], 'newer format, made up');
   assert.equal(readPad(view('15 00')), null, 'another message');
+});
+
+test('Zwift Click', () => {
+  const reader = new Reader(findBike('Zwift Click')), after = (hex) => { reader.read(CHANNEL.zwiftButtons, view(hex), 0); return [...reader.down]; };
+  const RECORDED = { 'L.down': 'f7 ff', 'L.left': 'fe ff', 'L.right': 'fb ff', 'L.up': 'fd ff', 'L.side': 'ff fd', 'R.A': 'ef ff', 'R.B': 'df ff', 'R.side': 'ff df', 'R.Y': 'bf ff', 'R.Z': 'ff fe' }; // by others: see devices/zwift-click.md
+  for (const [button, bytes] of Object.entries(RECORDED)) { assert.deepEqual(after(`23 08 ${bytes} ff ff 0f`), [`click.${button}`]); assert.deepEqual(after('23 08 ff ff ff ff 0f'), []); }
+  assert.deepEqual(['37 08 00 10 01', '37 08 01 10 00', '37 08 01 10 01'].map(after), [['click.R.side'], ['click.L.side'], []], 'first version, made up');
+  assert.deepEqual(['ff 03 00 12', 'ff 05 00 ea 05', 'ff 05 00 fa 05', 'ff 05 00 64', 'ff', '23 08 ff ff ff ff 0f'].map((hex) => readLock(view(hex))), [true, true, true, false, false, false]);
 });
 
 test('slope command', () => {
