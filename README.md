@@ -69,7 +69,7 @@ A bike may have too few buttons. A Tacx Neo Bike only gives two, which steer. `r
 
 > Added after version 0.2.0: not on npm yet.
 
-`pedalconnect/overlay` shows heart rate, cadence, watts, speed, slope, distance, time and gear along the top of the game, as e-cycling platforms do.
+`pedalconnect/overlay` shows heart rate, watts, cadence and gear along the top of the game, as e-cycling platforms do, with speed, time, distance and slope below.
 
 ```js
 import { createOverlay } from 'pedalconnect/overlay';
@@ -79,10 +79,10 @@ const overlay = createOverlay(ride, document.getElementById('game')); // the ele
 overlay.update({ speed, slope, distance, time }); // on every frame: m/s, percent, metres, seconds
 ```
 
-- It appears when a device is connected, and only shows what a device measures. The gear appears if the bike reports it, or with virtual gears.
-- `speed`, `slope`, `distance` and `time` come from your game. Leave out those it does not have, or does not want to show. `slope` is the number you give to `setSlope()`: the road behind it tilts, and goes from blue downhill to red on a steep climb.
-- It is one board, always centred: a figure that nothing measures leaves no hole. On a phone, watts, speed and slope come first and the rest goes below. Clicks go through it to the game.
-- `{ units: 'imperial' }`, as a third argument, shows mph and miles. `{ labels: { slope: 'pente', gear: 'rapport' } }` changes the words under the figures.
+- It appears when a device is connected, and only shows what a device measures. The gear appears if the bike reports it, or with virtual gears. The white plate is always centred, and as wide as what it shows: without a heart rate strap, the watts come first. A strap that is connected but silent shows a pale `--`.
+- `speed`, `slope`, `distance` and `time` come from your game. Leave out those it does not have, or does not want to show. `slope` is the number you give to `setSlope()`: the little road next to it tilts, and goes from blue downhill to red on a steep climb.
+- Its backgrounds let the game show through. `--pc-light`, `--pc-dark` and `--pc-ink` on `.pc-board` change the white, the dark and the figures on the white. On a phone, it is smaller. Clicks go through it to the game.
+- `{ units: 'imperial' }`, as a third argument, shows mph and miles. `{ labels: { slope: 'pente', gear: 'rapport' } }` changes the names of the figures, which screen readers say. The one of the gear is also written when the bike gives its teeth.
 - `overlay.show(false)` hides it, for a setting of the player. `overlay.remove()` takes it away.
 - To draw your own, `figures(ride, { speed, slope, distance, time })` gives the same texts, and `gearBars(ride.gear)` the bars of the gears.
 

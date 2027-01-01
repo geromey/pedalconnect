@@ -1,25 +1,33 @@
-// The rider's figures along the top of the game, as e-cycling platforms show them: one board, always centred, as wide as what is measured.
+// The rider's figures along the top of the game, as e-cycling platforms show them: the watts in the middle, and the game visible behind.
 import { el } from './panel.js';
 
 const STYLE = `
 .pc-overlay { container-type: inline-size; position: absolute; inset: 0 0 auto; pointer-events: none; }
 :where(:has(> .pc-overlay)) { position: relative; } /* the game's own position wins */
 .pc-overlay [hidden], .pc-overlay[hidden] { display: none !important; }
-.pc-board { display: flex; width: fit-content; margin: .8em auto 0; overflow: hidden; border-radius: 1em; background: linear-gradient(#1b2730db, #0a1015db); box-shadow: inset 0 0 0 1px #ffffff24, 0 .3em 1.4em #00000047; color: #fff; font: 700 clamp(9px, 1.6cqw, 28px)/1 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.pc-row { display: contents; }
-.pc-cell { position: relative; display: flex; flex: 1 0 auto; align-items: flex-end; justify-content: center; gap: .9em; margin-left: -1px; padding: .8em 1em .75em; background: linear-gradient(#fff0, #ffffff40 30% 70%, #fff0) left / 1px 100% no-repeat; } /* the board hides the line of the first cell, whichever it is */
-.pc-heart { order: 1; } .pc-rpm { order: 2; } .pc-watts { order: 3; } .pc-speed { order: 4; } .pc-slope { order: 5; } .pc-ride { order: 6; } .pc-gear { order: 7; }
-.pc-figure { position: relative; text-align: center; } .pc-figure b { display: block; min-width: 3ch; font-size: 2em; letter-spacing: -.02em; } .pc-figure small { display: block; margin-top: .5em; font-size: .78em; font-weight: 600; letter-spacing: .03em; color: #b9c5cc; }
-.pc-watts b, .pc-speed b { font-size: 3em; } .pc-watts b { color: #ffd54d; } .pc-speed b { min-width: 4ch; } .pc-heart small { color: #ff8f8f; }
-.pc-slope b { min-width: 5.2ch; } .pc-slope small { color: #fff; text-shadow: 0 0 .3em #0a1015; } .pc-slope::before { content: ''; position: absolute; inset: 0 0 0 1px; background: linear-gradient(var(--pc-road), color-mix(in srgb, var(--pc-road) 55%, #0000)); opacity: .75; clip-path: polygon(0 var(--pc-left), 100% var(--pc-right), 100% 100%, 0 100%); transition: clip-path .25s linear; } /* the road, as steep as it feels */
-.pc-lines { display: flex; flex-direction: column; align-self: stretch; justify-content: space-evenly; gap: .5em; } .pc-ride .pc-figure { display: flex; gap: .4em; align-items: baseline; } .pc-ride b { flex: 1; min-width: 4.5ch; font-size: 1.45em; text-align: right; } .pc-ride small { min-width: 2.3em; margin: 0; text-align: left; }
-.pc-bars { display: flex; gap: .14em; align-items: flex-end; height: 2.9em; } .pc-bars i { width: .3em; border-radius: .15em; background: #ffffff42; } .pc-bars .pc-on { background: #ffd54d; box-shadow: 0 0 .5em #ffd54d80; } .pc-bars .pc-last { margin-right: .4em; } .pc-bars.pc-many { gap: .1em; } .pc-bars.pc-many i { width: .2em; }
-@container (max-width: 40rem) { /* a phone: watts, speed and slope first, the rest below */
-  .pc-board { flex-direction: column; font-size: clamp(9px, 3.3cqw, 15px); } .pc-row { display: flex; } .pc-main { order: -1; }
-  .pc-row + .pc-row { margin-top: -1px; border-top: 1px solid #ffffff26; } .pc-cell { padding: .65em .85em .6em; } .pc-bars { display: none; }
+.pc-board { --pc-light: #ffffffa6; --pc-dark: #10181f99; --pc-ink: #1d2731; display: flex; flex-direction: column; align-items: center; gap: .3em; margin: .8em auto 0; color: #fff; font: italic 700 clamp(9px, 1.6cqw, 28px)/1 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pc-plate { position: relative; display: flex; align-items: center; justify-content: center; } .pc-plate > * { position: relative; }
+.pc-plate::before { content: ''; position: absolute; inset: 0; background: var(--pc-dark); } /* apart, to lean without its figures */
+.pc-full { display: grid; grid-template-columns: 1fr auto 1fr; } /* two equal sides keep the middle in the middle */
+.pc-figure, .pc-pair { display: flex; align-items: center; justify-content: center; gap: .35em; } .pc-figure b { min-width: 3ch; text-align: center; letter-spacing: -.02em; } .pc-plate small { font-size: .85em; font-weight: 500; }
+.pc-overlay svg { flex: none; width: 1.9em; height: 1.9em; overflow: visible; fill: none; stroke: currentColor; stroke-linejoin: round; } .pc-overlay .pc-solid { fill: currentColor; stroke: none; }
+.pc-top { gap: 1.1em; min-height: 3.9em; box-sizing: border-box; padding: .45em 1.5em; color: var(--pc-ink); } .pc-top::before { border-radius: .95em; background: var(--pc-light); box-shadow: 0 .2em 1em #0000002e; transform: perspective(12em) rotateX(-9deg); } .pc-pair { gap: .8em; }
+.pc-heart b, .pc-rpm b { font-size: 2em; font-weight: 600; text-align: left; } .pc-heart svg { color: #d9232b; } .pc-watts b { font-size: 3em; font-weight: 900; } .pc-watts svg { box-sizing: border-box; width: 2.1em; height: 2.1em; padding: .3em; border-radius: 50%; background: #1d2731cc; color: #ffd54d; } .pc-silent { opacity: .45; }
+.pc-figure.pc-gear { flex-direction: column; gap: .3em; } .pc-gear b { font-size: 1.5em; font-weight: 800; }
+.pc-bars { display: flex; gap: .1em; align-items: flex-end; width: 4.4em; height: 1em; } .pc-bars i { flex: 1; border-radius: .08em; background: #1d273166; } .pc-bars .pc-on { flex-grow: 1.5; background: var(--pc-ink); } .pc-bars .pc-last { margin-right: .3em; } .pc-bars.pc-many { gap: .06em; }
+.pc-low { gap: 1.5em; padding: .5em 1.7em .55em; text-shadow: 0 0 .25em #10181fb3; } .pc-low::before { border-radius: .5em; transform: perspective(8em) rotateX(-22deg); } .pc-low .pc-figure { align-items: baseline; gap: .25em; } .pc-low b { letter-spacing: 0; } .pc-time b { min-width: 5ch; }
+.pc-road { align-self: center; width: 1.5em; height: 1.05em; background: var(--pc-road); clip-path: polygon(0 var(--pc-left), 100% var(--pc-right), 100% 100%, 0 100%); transition: clip-path .25s linear; } /* the road, as steep as it feels */
+@container (max-width: 40rem) { /* a phone: smaller, to leave the picture to the game */
+  .pc-board { margin-top: .6em; font-size: clamp(8px, 2.5cqw, 14px); } .pc-top { min-height: 3.5em; padding: .3em 1.1em; gap: .7em; } .pc-pair { gap: .5em; } .pc-bars { width: 3.7em; } .pc-low { font-size: 1.15em; gap: 1.1em; padding: .4em 1.4em .45em; }
 }
-@media (prefers-reduced-motion: reduce) { .pc-slope::before { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .pc-road { transition: none; } }
 `;
+const ICONS = { // 24 × 24
+  heart: '<path class="pc-solid" d="M12 21.2C5.4 16.3 2 12.7 2 8.6 2 5.5 4.4 3.2 7.3 3.2c1.9 0 3.6 1 4.7 2.6 1.1-1.6 2.8-2.6 4.7-2.6C19.6 3.2 22 5.5 22 8.6c0 4.1-3.4 7.7-10 12.6z"/>',
+  watts: '<path class="pc-solid" d="M14.2 1.5 3.8 13.6h6.5L8.9 22.5 20.2 9.7h-7.1z"/>',
+  rpm: '<path d="M12.26 16.2A6.6 6.6 0 1 1 16.2 12.26" stroke-width="2.2"/><path d="M13.25 17.85A8.5 8.5 0 1 1 17.85 13.25" stroke-width="1.8" pathLength="21" stroke-dasharray="1 1"/><path d="M10 10l9 9M15.8 20.8h6.6" stroke-width="2.8" stroke-linecap="round"/>', // chainring and its teeth, crank, pedal
+};
+const NAMES = { heart: 'heart rate', watts: 'power', rpm: 'cadence', slope: 'slope', gear: 'gear' };
 const UNITS = { metric: { speed: 'km/h', perSpeed: 3.6, distance: 'km', perDistance: 1 / 1000 }, imperial: { speed: 'mph', perSpeed: 2.23694, distance: 'miles', perDistance: 1 / 1609.344 } };
 const EVERY = 250; // ms between two updates: faster cannot be read
 
@@ -54,27 +62,29 @@ export function gearBars(gear) {
   ];
 }
 
-/** The road under the rider's feet: how far down it is on each side, in percent of the cell, and its colour, from blue (down) to red (a wall) */
+/** The road under the rider's feet: how far down it is on each side, in percent of its height, and its colour, from blue (down) to red (a wall) */
 function road(slope) {
-  const tilt = 22 * Math.max(-1, Math.min(1, slope / 12)), color = [[-0.5, '#3f9dff'], [0.5, '#8ea3ae'], [3, '#3fc26b'], [6, '#f2b50c'], [9, '#ff8a2b']].find(([to]) => slope < to)?.[1] ?? '#f5443b';
-  return { left: `${72 + tilt}%`, right: `${72 - tilt}%`, color };
+  const tilt = 42 * Math.max(-1, Math.min(1, slope / 12)), color = [[-0.5, '#3f9dff'], [0.5, '#8ea3ae'], [3, '#3fc26b'], [6, '#f2b50c'], [9, '#ff8a2b']].find(([to]) => slope < to)?.[1] ?? '#f5443b';
+  return { left: `${46 + tilt}%`, right: `${46 - tilt}%`, color };
 }
 
 /** A figure that needed more room keeps it: going from the 9th to the 10th sprocket and back must not move the board each time */
 function keepWidth(value) { value.style.minWidth = ''; value.style.minWidth = `${Math.ceil((value.getBoundingClientRect().width / parseFloat(getComputedStyle(value).fontSize)) * 100) / 100}em`; }
 
 /** Puts the overlay along the top of `container`, the element that holds the game. It is only there while a device is connected.
- *  labels: { gear: 'rapport' } changes the words under the figures. Returns { update({ speed, slope, distance, time }), show(on), remove() }. */
+ *  labels: { gear: 'rapport' } changes the names of the figures. Returns { update({ speed, slope, distance, time }), show(on), remove() }. */
 export function createOverlay(ride, container, { units = 'metric', labels = {} } = {}) {
   if (!Object.hasOwn(UNITS, units)) throw new TypeError(`units: ${Object.keys(UNITS).join(' or ')}`);
   if (!document.getElementById('pc-overlay-style')) document.head.prepend(el('style', { id: 'pc-overlay-style', textContent: STYLE })); // first: the game's own styles win
-  const values = {}, figure = (name, unit) => el('div', { className: 'pc-figure' }, values[name] = el('b'), ' ', el('small', {}, labels[name] ?? unit)), cell = (name, ...content) => el('div', { className: `pc-cell pc-${name}` }, ...content);
-  const bars = el('div', { ariaHidden: 'true' }), lines = el('div', { className: 'pc-lines' }, figure('distance', UNITS[units].distance), figure('time', 'time'));
-  const main = el('div', { className: 'pc-row pc-main' }, cell('watts', figure('watts', 'W')), cell('speed', figure('speed', UNITS[units].speed)), cell('slope', figure('slope', 'slope')));
-  const more = el('div', { className: 'pc-row' }, cell('heart', figure('heart', '♥ bpm')), cell('rpm', figure('rpm', 'rpm')), cell('ride', lines), cell('gear', figure('gear', 'gear'), bars));
-  const board = el('div', { className: 'pc-board' }, main, more), root = el('div', { className: 'pc-overlay', hidden: true }, board), parts = [lines, ...main.children, ...more.children, main, more, board]; // the smallest first
+  const names = { ...NAMES, speed: UNITS[units].speed, distance: UNITS[units].distance, ...labels }, values = {}, value = (name) => (values[name] = el('b'));
+  const icon = (name) => { const holder = el('div', { innerHTML: `<svg viewBox="0 0 24 24" role="img">${ICONS[name]}</svg>` }), svg = holder.firstChild; svg.setAttribute('aria-label', names[name]); return svg; };
+  const figure = (name, ...around) => el('div', { className: `pc-figure pc-${name}` }, ...around), drawn = (name) => figure(name, icon(name), value(name)), written = (name) => figure(name, value(name), ' ', el('small', {}, names[name]));
+  const bars = el('div', { className: 'pc-bars', ariaHidden: 'true', hidden: true }), teeth = el('small', {}, names.gear), roadside = el('i', { className: 'pc-road', role: 'img', ariaLabel: names.slope });
+  const gearFigure = figure('gear', value('gear'), bars, teeth), pair = el('div', { className: 'pc-pair' }, drawn('rpm'), gearFigure); gearFigure.role = 'group'; gearFigure.ariaLabel = names.gear;
+  const top = el('div', { className: 'pc-plate pc-top' }, drawn('heart'), drawn('watts'), pair), low = el('div', { className: 'pc-plate pc-low' }, written('speed'), figure('time', value('time')), written('distance'), figure('slope', roadside, value('slope')));
+  const root = el('div', { className: 'pc-overlay', hidden: true }, el('div', { className: 'pc-board' }, top, low));
   const longest = {}; // the most characters each figure has had
-  let wanted = true, next = 0, drawn = '';
+  let wanted = true, next = 0, shape = '';
   container.append(root);
 
   return {
@@ -85,15 +95,15 @@ export function createOverlay(ride, container, { units = 'metric', labels = {} }
       if (!on || now < next) return;
       next = now + EVERY;
       const texts = figures(ride, game, units), { gear } = ride;
-      for (const [name, value] of Object.entries(values)) { const text = texts[name] ?? ''; if (value.textContent !== text) value.textContent = text; value.parentElement.hidden = !text; }
-      for (const part of parts) part.hidden = [...part.children].every((child) => child.hidden || child === bars);
-      if (texts.slope) { const { left, right, color } = road(game.slope), { style } = main.lastChild; style.setProperty('--pc-left', left); style.setProperty('--pc-right', right); style.setProperty('--pc-road', color); }
+      for (const [name, value] of Object.entries(values)) { const text = texts[name] ?? '', { parentElement: part } = value; if (value.textContent !== text) value.textContent = text; part.hidden = !text; part.classList.toggle('pc-silent', text === '--'); }
+      for (const row of [pair, top, low]) { const shown = [...row.children].filter((part) => !part.hidden).length; row.hidden = !shown; if (row !== pair) row.classList.toggle('pc-full', shown === 3 && !(row === top && texts.gear)); } // with the gear, equal sides would make the plate too wide
+      if (texts.slope) { const { left, right, color } = road(game.slope), { style } = roadside; style.setProperty('--pc-left', left); style.setProperty('--pc-right', right); style.setProperty('--pc-road', color); }
       for (const [name, text] of Object.entries(texts)) if (text.length > (longest[name] ?? 0)) { longest[name] = text.length; keepWidth(values[name]); }
-      const shape = JSON.stringify(gear);
-      if (shape === drawn) return;
-      drawn = shape;
+      const gears = JSON.stringify(gear);
+      if (gears === shape) return;
+      shape = gears;
       bars.replaceChildren(...gearBars(gear).map(({ height, on, last }) => { const bar = el('i', { className: `${on ? 'pc-on' : ''} ${last ? 'pc-last' : ''}` }); bar.style.height = `${height}%`; return bar; }));
-      bars.className = `pc-bars ${bars.children.length > 18 ? 'pc-many' : ''}`; bars.hidden = !bars.children.length;
+      bars.classList.toggle('pc-many', bars.children.length > 18); bars.hidden = !bars.children.length; teeth.hidden = !bars.hidden; // teeth have no bars: the word says what they are
     },
     /** For a setting of the player: show(false) takes it off the screen. */
     show(on) { wanted = on; if (!on) root.hidden = true; },
