@@ -4,7 +4,7 @@
 
 The site now shows how to install the package from npm. The README lists the public calls it left out (`explore`, `slope`, `controllable`, `gear`, `virtual`, `shift`, `settings`) and what each event gives. The library itself does not change.
 
-The site is also in French. It follows the language of the browser, a link in the header changes it, and `?lang=fr` or `?lang=en` in the address chooses it. The library, the examples, the documentation and the recordings stay in English. Tested on December 26, 2026 with automated tests, and in a browser with simulated devices at desktop and mobile widths.
+The site is also in French. It follows the language of the browser, a link in the header changes it, and `?lang=fr` or `?lang=en` in the address chooses it. The library, the examples, the documentation and the recordings stay in English. Numbers keep a point in French too: 32.5 km/h. Tested on December 26, 2026 with automated tests, and in a browser with simulated devices at desktop and mobile widths.
 
 The page of the smart bikes can also simulate Zwift Play controllers, and no longer asks which bike they are. It is no longer in the menu: a link in the section for developers leads to it.
 
