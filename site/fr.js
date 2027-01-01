@@ -36,7 +36,7 @@ export const FRENCH = {
   'Without a build tool, copy': 'Sans outil de build, copiez', 'from the package, load it with a script tag and call': 'depuis le paquet, chargez-le avec une balise script et appelez', '. MIT license.': '. Licence MIT.',
   What: 'Ce que', 'gives now, on the road above': 'donne en ce moment, sur la route ci-dessus', Values: 'Valeurs',
   Install: 'Installation', Example: 'Exemple',
-  'See the smallest game': 'Voir le plus petit jeu', 'Try the button settings': 'Essayer le réglage des boutons', 'Read the documentation': 'Lire la documentation (en anglais)', 'See how the buttons of smart bikes and Zwift Play answer': 'Voir comment répondent les boutons des vélos connectés et du Zwift Play',
+  'See the smallest game': 'Voir le plus petit jeu', 'Try the button settings': 'Essayer le réglage des boutons', 'Read the documentation on GitHub': 'Lire la documentation sur GitHub (en anglais)', 'See how the buttons of smart bikes and Zwift Play answer': 'Voir comment répondent les boutons des vélos connectés et du Zwift Play',
   'What you do not have to write': 'Ce que vous n’avez pas à écrire',
   'Resistance that stays safe': 'Une résistance sans danger', 'The slope is bounded, changes gradually, and returns to flat when the ride is closed or the trainer removed.': 'La pente est limitée, change progressivement et revient à plat quand la sortie se termine ou que le home-trainer est retiré.',
   'The road: 0%, 9%, then 0%': 'La route : 0 %, 9 %, puis 0 %', 'What the trainer receives: 3% per second at most, unless you change it': 'Ce que reçoit le home-trainer : 3 % par seconde au plus, sauf si vous changez ce réglage',

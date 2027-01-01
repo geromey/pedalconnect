@@ -14,6 +14,8 @@ The site has a new design on every page: racing green and white, Hanken Grotesk 
 
 The Pain Cave now starts with the buttons, before the power tests, and its texts are much shorter: what is sent is in a few words at the start, with the details folded. If the rider agreed, the recording is sent after each step instead of after each finished test: once connected, during the buttons, after a stopped test, and when the page is hidden. What is typed on the last step still waits for its button. A button that does not answer is noted at once. The page no longer offers to delete what was sent; the server still accepts it, with the key kept in the browser. The box “Test only the buttons” is gone, `cave.html#buttons` still works. Tested on January 1, 2027 with automated tests, and in Chrome on Linux with simulated devices; not with a real device.
 
+The link to the documentation now says that it leads to GitHub, and opens in a new tab. `npm run test:dist` tests the single file, `dist/pedalconnect.js`, with simulated devices, after each build on GitHub. The library itself does not change.
+
 ## 0.2.0 — December 25, 2026
 
 If your page always shows the menu of `createPanel()`, pass it `{ pause: false }`: a visible menu now keeps the buttons from the game. The default buttons also changed. Both are explained below.

@@ -19,7 +19,7 @@ A capture holds no heart rate, and serial numbers are removed from device names.
 
 ## Code
 
-- `npm test` runs every test without a browser, in a few seconds. `npm run build` makes the single file and the site.
+- `npm test` runs every test without a browser, in a few seconds. `npm run build` makes the single file and the site. After it, `npm run test:dist` tests the single file.
 - A new device needs its bytes in a test, marked "recorded" if they come from a real one. Do not guess a signal.
 - Do not copy code under an incompatible license, in particular from BikeControl.
 - See [AGENTS.md](AGENTS.md) for the rules of the project.

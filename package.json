@@ -31,6 +31,7 @@
   ],
   "scripts": {
     "test": "node --test test/*.test.js",
+    "test:dist": "node --test test/dist.mjs",
     "start": "node server/index.mjs",
     "captures": "node tools/captures.mjs",
     "build": "node tools/build.mjs"
