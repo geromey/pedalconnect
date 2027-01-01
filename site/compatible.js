@@ -87,7 +87,7 @@ find.oninput = draw;
 
 const tested = DEVICES.filter((d) => TESTED[d.key]), others = DEVICES.filter((d) => !TESTED[d.key]);
 group('tested', 'Compatible and tested', tested.length ? 'Someone has used them for real with PedalConnect.' : 'Nothing yet: the first real tests are starting. Yours can be the first.', tested);
-group('trainers', 'Smart trainers, not tested yet', 'They should work, but nobody has tried them with PedalConnect. Have one? Test your hardware takes five to ten minutes.', others.filter((d) => d.trainer));
+group('trainers', 'Smart trainers, not tested yet', 'They should work, but nobody has tried them with PedalConnect. Have one? Test your hardware takes five minutes.', others.filter((d) => d.trainer));
 group('waiting', 'Other devices that should work, not tested yet', 'The library reads them, but nobody has tried it with a real one. The surest come first.', others.filter((d) => d.ready && !d.trainer).sort((a, b) => SURE.indexOf(a.knows) - SURE.indexOf(b.knows)));
 group('missing', 'Not integrated yet', 'A recording made in the Pain Cave helps us add them.', others.filter((d) => !d.ready), true);
 draw();

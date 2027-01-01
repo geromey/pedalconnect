@@ -49,6 +49,19 @@ test('recordings: sent, replaced, deleted, and nothing else', async (t) => {
   await assert.rejects(createStore(folder, { full: -1 }).add(JSON.stringify(CAPTURE)), /no room/);
 });
 
+test('a recording sent often is only written once per turn, as it is by then', async (t) => {
+  const { Sender } = await import('../site/send.js');
+  const sender = new Sender(() => {}), sent = []; let grown = 0, release;
+  const held = new Promise((r) => { release = r; });
+  t.mock.method(globalThis, 'fetch', async (url, { method, body }) => { sent.push([method, body]); if (method === 'POST') await held; return Response.json(method === 'POST' ? { id: 'one', key: 'secret' } : {}); });
+  const text = () => String(grown);
+  sender.send(text); await new Promise(setImmediate);
+  for (grown = 1; grown < 5; grown++) sender.send(text); // while the first one is on its way
+  release(); await sender.queue;
+  assert.deepEqual(sent, [['POST', '0'], ['PUT', '5']]);
+  await sender.send(text); assert.equal(sent.length, 3); // and the next one is not forgotten
+});
+
 test('only an explicit submission updates the notification address', async (t) => {
   const { Sender } = await import('../site/send.js');
   const sender = new Sender(() => {}), sent = [], text = () => JSON.stringify(CAPTURE);

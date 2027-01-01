@@ -9,7 +9,7 @@ The most useful contribution is a capture of a device that is not listed as ridd
 3. Follow the steps. If your device is not in the list, click **My device is not in the list**.
    Does it have a button that is not listed? Click **Add an extra button** on the Buttons step. To test nothing but the buttons, open [cave.html#buttons](https://pedalconnect.org/cave.html#buttons).
 4. On the last step, fill in the model. For an unknown device, add a note before each action: "left button", "100 W on the display".
-5. Check the content with **Read it here**, then click **Send my results**. That is enough: the recording reaches the project and is not public.
+5. Click **Send these details**. If you chose to send your results at the start, the recording itself already left after each step. Otherwise, check the content with **Read it here**, then click **Send my results**. The recording reaches the project and is not public.
 
 For a cadence sensor or heart rate strap, check the live readings and go straight to **Finish**. Use **Email (optional)** if you want to hear when your device is supported. The address stays out of the recording. Never put contact details in notes or remarks.
 
