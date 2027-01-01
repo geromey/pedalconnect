@@ -65,6 +65,27 @@ A bike may have too few buttons. A Tacx Neo Bike only gives two, which steer. `r
 
 `createPanel(ride, element)` puts the menu in an element of your page, such as an empty `<div>`. The player adds a button to an action by pressing it on the device, or picks from the list of every button. While the menu is visible, buttons, steering and braking do not reach the game. Pass `{ pause: false }` if your menu is always visible. For your own menu, use `ride.pauseWhile(() => menuIsOpen)`.
 
+### The rider's figures over the game
+
+> Added after version 0.2.0: not on npm yet.
+
+`pedalconnect/overlay` shows heart rate, cadence, watts, speed, slope, distance, time and gear along the top of the game, as e-cycling platforms do.
+
+```js
+import { createOverlay } from 'pedalconnect/overlay';
+
+const overlay = createOverlay(ride, document.getElementById('game')); // the element around your canvas
+
+overlay.update({ speed, slope, distance, time }); // on every frame: m/s, percent, metres, seconds
+```
+
+- It appears when a device is connected, and only shows what a device measures. The gear appears if the bike reports it, or with virtual gears.
+- `speed`, `slope`, `distance` and `time` come from your game. Leave out those it does not have, or does not want to show. `slope` is the number you give to `setSlope()`: the road behind it tilts, and goes from blue downhill to red on a steep climb.
+- It is one board, always centred: a figure that nothing measures leaves no hole. On a phone, watts, speed and slope come first and the rest goes below. Clicks go through it to the game.
+- `{ units: 'imperial' }`, as a third argument, shows mph and miles. `{ labels: { slope: 'pente', gear: 'rapport' } }` changes the words under the figures.
+- `overlay.show(false)` hides it, for a setting of the player. `overlay.remove()` takes it away.
+- To draw your own, `figures(ride, { speed, slope, distance, time })` gives the same texts, and `gearBars(ride.gear)` the bars of the gears.
+
 ### A file for Strava
 
 > Added in version 0.2.0.
@@ -140,7 +161,7 @@ A standalone Cycling Speed and Cadence (CSC) sensor supplies cadence from crank 
 
 The Elite Sterzo Smart and Elite Rizer steer through `steer`, as the buttons and paddles do. They follow [published formats](https://github.com/geromey/pedalconnect/blob/main/devices/smart-trainers.md#steering-accessories) and have not been tried for real yet.
 
-The demo, Smart bikes and Pain Cave show chainring and sprocket positions when a bike or trainer reports them on the [KICKR gear channel](https://github.com/geromey/pedalconnect/blob/main/devices/wahoo-kickr-bike-shift.md#gear). For example, `Chainring 2/2 · Sprocket 3/13` means the second of two chainrings and the third of thirteen sprockets, counting from the easiest. The message gives no tooth counts. In this case `ride.read().gear` returns `{ virtual: false, front: 2, fronts: 2, rear: 3, rears: 13 }`. A Tacx Neo Bike sends teeth instead, such as `Chainring 53 teeth · Sprocket 16 teeth`: `gear` is then `{ virtual: false, frontTeeth: 53, rearTeeth: 16 }`. Virtual gears and devices that send only power, speed or cadence provide no positions.
+Smart bikes and the Pain Cave show chainring and sprocket positions when a bike or trainer reports them on the [KICKR gear channel](https://github.com/geromey/pedalconnect/blob/main/devices/wahoo-kickr-bike-shift.md#gear). For example, `Chainring 2/2 · Sprocket 3/13` means the second of two chainrings and the third of thirteen sprockets, counting from the easiest. The message gives no tooth counts. In this case `ride.read().gear` returns `{ virtual: false, front: 2, fronts: 2, rear: 3, rears: 13 }`. A Tacx Neo Bike sends teeth instead, such as `Chainring 53 teeth · Sprocket 16 teeth`: `gear` is then `{ virtual: false, frontTeeth: 53, rearTeeth: 16 }`. Virtual gears and devices that send only power, speed or cadence provide no positions.
 
 ### Other modules
 
@@ -151,6 +172,7 @@ The demo, Smart bikes and Pain Cave show chainring and sprocket positions when a
 | `LAYOUTS`, from `pedalconnect`; `everyButton(layout)`, `layoutsOf(devices)`, from `pedalconnect/buttons` | The buttons of each controller and their identifiers, for `bind()` and the `buttons` of an action |
 | `VERSION`, from `pedalconnect` | The version of the library |
 | `pedalconnect/panel` | A ready-made menu: `createPanel(ride, element, { recorder, pause })`, both optional |
+| `pedalconnect/overlay` | The rider's figures over the game: `createOverlay(ride, element, { units, labels })`. Not on npm yet |
 | `pedalconnect/fit` | Records the ride and writes a FIT file: `createFitRecorder(ride)` |
 | `pedalconnect/simulator` | Devices that do not exist: `createSimulator()` |
 | `pedalconnect/capture` | Records what devices send, and reads it back |
@@ -174,11 +196,11 @@ From the root of the [source repository](https://github.com/geromey/pedalconnect
 npm start      # http://localhost:8080
 ```
 
-- `/`: the presentation, with a small game to ride with a trainer, power meter or Bluetooth cadence sensor. The simulator works without hardware. With cadence alone the demo uses a fixed virtual gear (5.9 m per crank turn). The power display stays blank. A heart rate strap adds a live reading in bpm.
+- `/`: the presentation, with a small game to ride with a trainer, power meter or Bluetooth cadence sensor. The simulator works without hardware. With cadence alone the demo uses a fixed virtual gear (5.9 m per crank turn). The overlay then shows no power. A heart rate strap adds a live reading in bpm.
 - `/cave.html`: the Pain Cave. It tests your hardware step by step, the buttons first, then compares two power sources and measures the resistance. `/cave.html#buttons` tests only the buttons. A button that PedalConnect does not know can be added there: the page notices its messages and the rider says where it is. If the rider agrees, the recording is sent to the server after each step.
 - `/bikes.html`: the smart bikes and their buttons. Press them all, see which answer, and steer.
 - `/compatible.html`: what is tested on a real device, what should work, and what is missing.
-- `/examples/minimal.html`: the smallest game.
+- `/examples/minimal.html`: the smallest game. `?fake=bike,strap` starts it with these simulated devices, `&gears` adds virtual gears, and `&noslope` takes the slope off the overlay.
 - `/examples/settings.html`: the settings menu, with simulated controllers and bikes.
 
 Recordings received are kept in `local/captures/`, or in the folder named by `CAPTURES`. `npm run captures` lists them. They cannot be read from outside.

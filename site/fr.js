@@ -10,7 +10,7 @@ export const FRENCH = {
 
   // --- Units and small words ---
   rpm: 'tr/min', '{n} rpm': '{n} tr/min', '{n} teeth': '{n} dents', 'Chainring {t} · Sprocket {t}': 'Plateau {t} · Pignon {t}',
-  power: 'puissance', cadence: 'cadence', resistance: 'résistance', 'heart rate': 'fréquence cardiaque', buttons: 'boutons', gear: 'vitesse engagée', steering: 'direction', braking: 'freinage', slope: 'pente',
+  power: 'puissance', cadence: 'cadence', resistance: 'résistance', 'heart rate': 'fréquence cardiaque', buttons: 'boutons', gear: 'vitesse engagée', 'gear position': 'rapport', time: 'temps', steering: 'direction', braking: 'freinage', slope: 'pente',
   'cadence if crank turns are available': 'cadence si les tours de manivelle sont transmis', 'unknown device, recorded only': 'appareil inconnu, seulement enregistré',
   'power and cadence': 'puissance et cadence', 'Power, cadence, slope': 'Puissance, cadence, pente', 'Buttons, steering, braking': 'Boutons, direction, freinage',
 

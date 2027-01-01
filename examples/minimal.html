@@ -6,42 +6,52 @@
 <title>The smallest PedalConnect game</title>
 <style>
   @font-face { font-family: 'Hanken Grotesk'; font-weight: 100 900; font-display: swap; src: url(../fonts/hanken-grotesk-latin-variable.woff2) format('woff2'); }
-  body { font: 18px/1.5 'Hanken Grotesk', system-ui, sans-serif; max-width: 40rem; margin: 1rem auto; padding: 0 1rem; color: #10211c; }
-  h1, p { margin: 0 0 .5rem; } h1 { line-height: 1.2; }
-  canvas { display: block; width: min(100%, max(15rem, 100vh - 19rem)); margin: 0 auto .5rem; /* all of it fits on a laptop */ border-radius: 14px; background: #8fb8a6; }
+  body { font: 18px/1.5 'Hanken Grotesk', system-ui, sans-serif; max-width: max(20rem, min(64rem, (100vh - 18rem) * 16 / 9)); /* all of it fits on a laptop */ margin: 1rem auto; padding: 0 1rem; color: #10211c; }
+  h1, p { margin: 0 0 .5rem; }
+  #stage { position: relative; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: #8fb8a6; }
+  canvas { display: block; width: 100%; height: 100%; object-fit: cover; } /* a narrow screen only loses the grass */
+  @media (max-width: 40rem) { body { max-width: none; } #stage { aspect-ratio: 4 / 5; } }
   button, select { font: inherit; font-weight: 600; color: inherit; background: #fff; border: 1px solid #84958e; border-radius: 8px; cursor: pointer; } button:hover { background: #f2f6f4; border-color: #10211c; }
   .home { display: inline-flex; gap: .5rem; align-items: center; margin-bottom: 1rem; color: inherit; font-weight: 650; text-decoration: none; }
   h1, h2 { letter-spacing: -.025em; line-height: 1.15; }
-  button { padding: .4em .8em; margin: .15em 0; }
+  .bar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: .75rem; } #numbers { margin: 0 0 0 auto; font-variant-numeric: tabular-nums; }
+  button { padding: .4em .8em; }
   dialog { width: min(40rem, 100vw - 2rem); box-sizing: border-box; max-height: 90vh; } dialog form { text-align: right; }
 </style>
 <a class="home" href="../"><img src="../icon.svg" alt="" width="28" height="28">PedalConnect</a>
 <h1>Steer to the stars</h1>
 <p>Pedal, steer and brake with your bike or controllers, or with the arrow keys ← → ↓. The road is orange uphill and blue downhill.</p>
-<p><button id="add">Add a device</button> <button id="fake">Ride without a bike</button> <button id="open">Settings</button></p>
-<canvas id="game" width="480" height="480"></canvas>
-<p id="numbers" role="status">Connect a trainer, or try without one.</p>
+<div class="bar"><button id="add">Add a device</button> <button id="fake">Ride without a bike</button> <button id="open">Settings</button> <p id="numbers" role="status">Connect a trainer, or try without one.</p></div>
+<div id="stage"><canvas id="game" width="960" height="540"></canvas></div>
 <dialog id="settings" aria-label="Settings"><form method="dialog"><button>Close</button></form><div id="panel"></div></dialog>
 <script type="module">
   import { createRide, Motion } from '../src/index.js';
   import { createPanel } from '../src/panel.js';
+  import { createOverlay } from '../src/overlay.js';
   import { createSimulator } from '../src/simulator.js';
   const $ = (id) => document.getElementById(id);
 
-  // The devices
-  const ride = createRide();
+  // The devices. To see the page with others, simulated: minimal.html?fake=bike,strap with names from simulator.js, &gears for virtual gears, and &noslope for an overlay without the slope
+  const asked = new URLSearchParams(location.search), ride = createRide(asked.has('fake') ? { storage: null } : {});
   $('add').onclick = () => ride.add();
-  $('fake').onclick = async () => {
-    const simulator = createSimulator();
+  $('fake').onclick = () => simulate('trainer');
+  async function simulate(...names) {
+    let name; const simulator = createSimulator({ choose: () => simulator.devices[name] });
     $('fake').disabled = true;
-    await ride.add({ bluetooth: simulator.bluetooth });
+    for (name of names) await ride.add({ bluetooth: simulator.bluetooth });
     Object.assign(simulator.rider, { watts: 150, cadence: 85 });
-  };
+  }
   ride.on('change', () => { if (ride.message) $('numbers').textContent = ride.message; });
+
+  if (asked.has('fake')) simulate(...asked.get('fake').split(','));
+  if (asked.has('gears')) ride.set({ virtualGears: true });
 
   // The settings: devices, resistance and buttons, in a ready-made menu
   createPanel(ride, $('panel'));
   $('open').onclick = () => $('settings').showModal();
+
+  // The rider's figures, along the top of the game while a device is connected
+  const overlay = createOverlay(ride, $('stage'));
 
   // The arrow keys, for a trainer that does not steer
   const keys = new Set(), key = (name) => (keys.has(name) ? 1 : 0);
@@ -56,7 +66,7 @@
   // The game
   const motion = new Motion({ mass: ride.mass }); // turns watts into speed
   const caught = new Set();
-  let x = 0, last = performance.now();
+  let x = 0, time = 0, last = performance.now();
 
   function frame(now) {
     const seconds = Math.min(0.1, (now - last) / 1000); last = now;
@@ -66,10 +76,12 @@
 
     ride.setSlope(slope, { speed: motion.speed }); // what the rider feels
     motion.step(seconds, { watts: device.watts, slope, brake });
+    if (motion.speed > 0) time += seconds;
+    overlay.update({ speed: motion.speed, slope: asked.has('noslope') ? undefined : slope, distance: motion.distance, time });
     x = Math.max(-3.6, Math.min(3.6, x + steer * Math.min(4, motion.speed) * seconds)); // a stopped bike does not move sideways
     if (motion.distance >= next * 20 && Math.abs(x - starAt(next).x) < 0.9) caught.add(next);
 
-    if (device.pedals) $('numbers').textContent = `⭐ ${caught.size} · ${device.watts} W · ${(motion.speed * 3.6).toFixed(0)} km/h · slope ${slope.toFixed(1)}%`;
+    if (device.pedals) $('numbers').textContent = `⭐ ${caught.size}`;
     draw(steer, brake);
     requestAnimationFrame(frame);
   }
@@ -77,11 +89,11 @@
 
   // The drawing, seen from above: 45 pixels per metre across, 14 along. The bike stays at the same height
   const g = $('game').getContext('2d');
-  const X = (metres) => 240 + metres * 45, Y = (distance) => 390 - (distance - motion.distance) * 14;
+  const X = (metres) => 480 + metres * 45, Y = (distance) => 460 - (distance - motion.distance) * 14;
   const rect = (color, ...box) => { g.fillStyle = color; g.fillRect(...box); };
 
   function draw(steer, brake) {
-    g.clearRect(0, 0, 480, 480);
+    g.clearRect(0, 0, 960, 540);
     for (let d = Math.floor(motion.distance) - 8; Y(d) > 0; d++) { // one metre of road at a time
       const slope = slopeAt(d);
       rect(`hsl(${slope > 0 ? 25 : 210} ${Math.abs(slope) * 15}% 65%)`, X(-4), Y(d + 1), 360, 15);
@@ -90,7 +102,7 @@
     g.font = '32px sans-serif'; g.textAlign = 'center'; g.fillStyle = '#10211c';
     for (let i = Math.max(1, Math.floor(motion.distance / 20)); Y(i * 20) > -30; i++) if (!caught.has(i)) g.fillText('⭐', X(starAt(i).x), Y(i * 20) + 11);
 
-    g.save(); g.translate(X(x), 390); g.rotate(steer * 0.35);
+    g.save(); g.translate(X(x), 460); g.rotate(steer * 0.35);
     rect('#10211c', -3, -34, 6, 68); // wheels
     rect('#10211c', -16, -20, 32, 4); // handlebar
     rect('#0b6b55', -12, -12, 24, 22); // rider

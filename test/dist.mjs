@@ -18,7 +18,7 @@ async function connect(name) {
 }
 
 test('the single file gives everything the modules give', async () => {
-  for (const name of ['index', 'panel', 'simulator', 'capture', 'analysis', 'fit'])
+  for (const name of ['index', 'panel', 'overlay', 'simulator', 'capture', 'analysis', 'fit'])
     for (const key of Object.keys(await import(`../src/${name}.js`))) assert(key in PedalConnect, `${key}, from ${name}.js`);
 });
 

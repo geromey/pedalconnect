@@ -19,12 +19,12 @@ export function translator(texts) {
     const source = from.split(HOLE).map((part, i) => (i ? (kinds[i - 1] === 'n' ? '([+-]?[\\d.]+|–)' : '((?:(?![.!?…] ).)+?)') : '') + part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join(''); // never past the end of a sentence
     patterns.push({ source: new RegExp(`^${source}$`), kinds, to: spaced(to) });
   }
-  const value = (text) => (/^[+-]?\d+\.\d+$/.test(text) ? text.replace('.', ',') : text.replace(/^(\d{4})-(\d\d)-(\d\d)$/, '$3/$2/$1'));
+  const value = (text) => (/^[+\-−]?\d+\.\d+$/.test(text) ? text.replace('.', ',') : text.replace(/^(\d{4})-(\d\d)-(\d\d)$/, '$3/$2/$1'));
 
   /** null if nothing in it is known */
   function find(text) {
     if (exact.has(text)) return exact.get(text);
-    const measure = text.match(/^([+-]?\d+(?:\.\d+)?)%$/); if (measure) return `${value(measure[1])}\u00a0%`;
+    const measure = text.match(/^([+\-−]?\d+(?:\.\d+)?)%$/); if (measure) return `${value(measure[1])}\u00a0%`;
     if (value(text) !== text) return value(text);
     for (const { source, kinds, to } of patterns) {
       const found = source.exec(text); if (!found) continue;

@@ -35,24 +35,16 @@
       <p id="message" role="status"></p></div>
     </div>
     <div class="demo">
-    <button class="button small" id="preview" type="button" hidden></button>
-    <canvas id="profile" role="img" aria-label="Side view of a hilly road with a cyclist. The road is yellow where it is gentle, orange then red where it is steep."></canvas>
-      <dl class="stones">
-        <div class="stone"><dt>Power</dt><dd><span id="watts">–</span> <small>W</small></dd></div>
-        <div class="stone"><dt>Cadence</dt><dd><span id="cadence">–</span> <small>rpm</small></dd></div>
-        <div class="stone"><dt>Slope</dt><dd><span id="slope">0.0</span> <small>%</small></dd></div>
-        <div class="stone"><dt id="speedLabel">Speed</dt><dd><span id="speed">0</span> <small>km/h</small></dd></div>
-        <div class="stone"><dt>Clean hops</dt><dd><span id="hops">0</span></dd></div>
-        <div class="stone" id="pulse" hidden><dt>Heart rate</dt><dd><span id="bpm">–</span> <small>bpm</small></dd></div>
-        <div class="stone" hidden><dt>Chainring</dt><dd id="chainring"></dd></div>
-        <div class="stone" hidden><dt>Sprocket</dt><dd id="sprocket"></dd></div>
-      </dl>
+    <div id="road">
+      <canvas id="profile" role="img" aria-label="Side view of a hilly road with a cyclist. The road is yellow where it is gentle, orange then red where it is steep."></canvas>
+      <button class="button small" id="preview" type="button" hidden></button>
+    </div>
       <div class="dock row" id="sim" hidden>
         <label>Your power <input type="range" id="simWatts" min="0" max="450" step="10" value="200"><output id="simWattsShown">200 W</output></label>
         <label>Your cadence <input type="range" id="simCadence" min="0" max="120" step="5" value="85"><output id="simCadenceShown">85 rpm</output></label>
         <button class="button" id="hop">Hop (space)</button><button class="button" id="bell">Bell (B)</button><button class="button" id="unplug">Cut the connection</button>
       </div>
-      <p class="hint"><button class="button" id="menu">Devices, settings and ride file</button> <span>Hop over the cobbles. On a real trainer, you feel the slope. Your ride can be saved for Strava; the simulator is not recorded.</span></p>
+      <p class="hint"><button class="button" id="menu">Devices, settings and ride file</button> <span>Hop over the cobbles. On a real trainer, you feel the slope. Your ride can be saved for Strava; the simulator is not recorded.</span> <span class="score"><em id="virtual" hidden>Virtual speed</em> Clean hops <b id="hops">0</b></span></p>
     </div>
   </div></section>
 

@@ -53,14 +53,11 @@ input[type=checkbox], input[type=radio] { accent-color: var(--leaf); } ::placeho
 .hero .lede { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1.5rem 4rem; align-items: end; margin-top: clamp(1.25rem, 2.5vw, 2rem); } .hero .lede > p { font-size: 1.2rem; line-height: 1.5; max-width: 58ch; margin: 0; }
 .hero #message { margin: .9rem 0 0; font-size: 1rem; line-height: 1.45; max-width: 46ch; } .hero #message:empty { display: none; }
 .demo { position: relative; margin-top: clamp(1.75rem, 3vw, 2.75rem); background: var(--ground); color: var(--ink); border-radius: var(--card); overflow: hidden; box-shadow: 0 0 0 1px rgb(7 58 47 / .12), 0 24px 48px -24px rgb(7 58 47 / .45); }
-#profile { display: block; width: 100%; height: clamp(15rem, 28vw, 22rem); background: linear-gradient(#d3e6df, #f6faf8 75%); } #preview { position: absolute; top: 1rem; right: 1rem; z-index: 1; }
-.stones { display: flex; flex-wrap: wrap; margin: 0; border-top: 1px solid var(--line); overflow: hidden; }
-.stone { flex: 1 1 9rem; margin: 0 0 -1px -1px; padding: 1.1rem 1.4rem 1.15rem; border: solid var(--line); border-width: 0 0 1px 1px; }
-.stone dt { color: var(--soft); font-size: .95rem; font-weight: 500; line-height: 1.3; } .stone dd { margin: .2rem 0 0; font-size: clamp(1.9rem, 3.2vw, 2.6rem); font-weight: 640; line-height: 1.1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; white-space: nowrap; } .stone small { font-size: 1rem; font-weight: 500; letter-spacing: 0; color: var(--soft); }
+#road { position: relative; } #road .pc-board { font-family: var(--sans); } #profile { display: block; width: 100%; height: clamp(23rem, 38vw, 30rem); background: linear-gradient(#d3e6df, #f6faf8 75%); } #preview { position: absolute; top: calc(var(--under, 0px) + .9rem); right: 1rem; }
 .dock { padding: 1.1rem 1.4rem; background: var(--mist); border-radius: var(--card); gap: .75rem 1.5rem; } .dock label { display: flex; align-items: center; gap: .7rem; flex: 1 1 45%; } .dock input { flex: 1; min-width: 6rem; } .dock output { min-width: 4.6em; font-weight: 600; font-variant-numeric: tabular-nums; }
 @media (hover: none) { #preview { background: var(--ground); } }
 .demo .dock { border-top: 1px solid var(--line); border-radius: 0; } .demo .button { background: var(--ground); color: var(--ink); border-color: var(--edge); } .demo .button:hover:not(:disabled) { background: var(--mist); border-color: var(--ink); } .demo :focus-visible { outline-color: var(--leaf); }
-.demo .hint { display: flex; flex-wrap: wrap; gap: .9rem 1.5rem; align-items: center; margin: 0; padding: 1.1rem 1.4rem; border-top: 1px solid var(--line); font-size: 1rem; max-width: none; color: var(--soft); } .hint span { flex: 1 1 22rem; max-width: 75ch; }
+.demo .hint { display: flex; flex-wrap: wrap; gap: .9rem 1.5rem; align-items: center; margin: 0; padding: 1.1rem 1.4rem; border-top: 1px solid var(--line); font-size: 1rem; max-width: none; color: var(--soft); } .hint span { flex: 1 1 22rem; max-width: 75ch; } .demo .score { flex: none; margin-left: auto; font-variant-numeric: tabular-nums; } .score b { color: var(--ink); font-size: 1.2em; } .score em { margin-right: 1rem; font-style: normal; } .score [hidden] { display: none; }
 
 .links { list-style: none; margin: 2rem 0 0; padding: 0; border-top: 1px solid var(--line); } .links li { border-bottom: 1px solid var(--line); } .links a { display: flex; justify-content: space-between; gap: 1rem; align-items: center; padding: .85rem 0; color: var(--ink); font-weight: 600; line-height: 1.35; text-decoration: none; } .links a::after { content: ''; flex: none; width: .5rem; height: .5rem; margin-right: .2rem; border: solid var(--leaf); border-width: 2px 2px 0 0; transform: rotate(45deg); transition: translate .15s; } .links a:hover { color: var(--leaf); } .links a:hover::after { translate: .2rem 0; }
 .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 2.5rem clamp(2.5rem, 6vw, 5.5rem); align-items: start; }
@@ -97,7 +94,7 @@ dialog { width: min(44rem, calc(100vw - 2rem)); max-height: 85vh; border: 0; bor
 @media (min-width: 52.01rem) { .site nav[popover] { position: static; width: auto; height: auto; margin: 0; padding: 0; border: 0; background: none; color: inherit; overflow: visible; } }
 @media (max-width: 40rem) {
   .gives { grid-template-columns: minmax(0, 1fr); } .gives { row-gap: 1.6rem; } footer .wrap { grid-template-columns: repeat(2, minmax(0, 1fr)); } footer .about { grid-column: 1 / -1; } footer nav a { padding: .55rem 0; }
-  .stone { flex-basis: 40%; padding: .8rem 1.1rem .9rem; } .dock, .demo .hint { padding: 1rem 1.1rem; } .dock label { flex-wrap: wrap; flex-basis: 100%; }
+  .dock, .demo .hint { padding: 1rem 1.1rem; } .dock label { flex-wrap: wrap; flex-basis: 100%; }
   .hero .lede .button { flex: 1 1 auto; } pre { padding: 1.1rem; font-size: .86rem; } .install pre { padding: .9rem 1.1rem; } .given p { padding: 1rem 1.1rem 0; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .button { transition: none; } }

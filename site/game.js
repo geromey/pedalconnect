@@ -1,9 +1,9 @@
 // The demo: a small game on the profile of a stage. It uses the library as any game would.
 import { createRide, Motion } from './src/index.js';
 import { createPanel } from './src/panel.js';
+import { createOverlay } from './src/overlay.js';
 import { createFitRecorder } from './src/fit.js';
 import { createSimulator } from './src/simulator.js';
-import { gearPositions } from './gear.js';
 import { t } from './i18n.js';
 import './config.js';
 
@@ -31,14 +31,21 @@ function ding() { try { sound ??= new AudioContext(); const o = sound.createOsci
 ride.on('action', (name) => act[name]());
 
 // --- Before anything is connected: a rider pedals alone, to show what the demo does ---
-const RIDER = { watts: 215, cadence: 88 };
+const RIDER = { watts: 215, cadence: 88, heartRate: 142 }, STOPPED = { watts: 0, cadence: 0, heartRate: 96 };
 let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches, began = false;
 if (playing) motion.speed = 7; // already rolling
 const previewing = () => playing && !ride.devices.length;
 function drawPreview() {
-  if (ride.devices.length && !began) { began = true; playing = false; hops = height = rise = motion.speed = 0; motion.distance = START; patch = Math.floor(START / COBBLES); $('hops').textContent = 0; } // the real ride starts from zero
+  if (ride.devices.length && !began) { began = true; playing = false; hops = height = rise = motion.speed = rode = 0; motion.distance = START; patch = Math.floor(START / COBBLES); $('hops').textContent = 0; } // the real ride starts from zero
   $('preview').hidden = !!ride.devices.length; $('preview').textContent = playing ? 'Pause the preview' : 'Start the preview';
 }
+const rider = () => ({ ...(playing ? RIDER : STOPPED), gear: { virtual: false, front: 2, fronts: 2, rear: Math.round(6 - slopeAt(motion.distance) / 2), rears: 12 } }); // an easier gear when it climbs
+const shown = { // what the overlay reads: the rider of the preview, then the real devices
+  get devices() { return ride.devices.length ? ride.devices : [{ kinds: new Set(['trainer', 'heart']) }]; },
+  read() { return { ...ride.read(), ...(!ride.devices.length && rider()) }; },
+  get gear() { return this.read().gear; },
+};
+const overlay = createOverlay(shown, $('road'), { labels: { gear: t('gear position') === 'gear position' ? 'gear' : t('gear position') } });
 $('preview').onclick = () => { playing = !playing; if (!playing) motion.speed = 0; drawPreview(); };
 
 // --- Devices ---
@@ -75,12 +82,13 @@ $('menu').onclick = () => $('settings').showModal(); $('shut').onclick = () => $
 
 // --- Drawing ---
 const canvas = $('profile'), g = canvas.getContext('2d'), INK = '#10211c';
-let wide = 0, tall = 0;
-new ResizeObserver(() => { const k = Math.min(2, devicePixelRatio || 1); wide = canvas.clientWidth; tall = canvas.clientHeight; canvas.width = wide * k; canvas.height = tall * k; g.setTransform(k, 0, 0, k, 0, 0); draw(performance.now()); }).observe(canvas);
+let wide = 0, tall = 0, under = 0; // under: where the overlay ends
+const fit = new ResizeObserver(() => { under = $('road').lastElementChild.offsetHeight; $('road').style.setProperty('--under', `${under}px`); const k = Math.min(2, devicePixelRatio || 1); wide = canvas.clientWidth; tall = canvas.clientHeight; canvas.width = wide * k; canvas.height = tall * k; g.setTransform(k, 0, 0, k, 0, 0); draw(performance.now()); });
+fit.observe(canvas); fit.observe($('road').lastElementChild);
 
 function draw(now) {
   const at = motion.distance, zoom = Math.max(1.6, wide / 620), up = zoom * 3.2, back = (wide * 0.3) / zoom; // heights drawn 3.2 times larger
-  const low = Math.min(...HEIGHTS), high = Math.max(...HEIGHTS), room = tall - 175, scale = Math.min(up, room / (high - low)), BAND = 15;
+  const low = Math.min(...HEIGHTS), high = Math.max(...HEIGHTS), room = tall - under - 175, scale = Math.min(up, room / (high - low)), BAND = 15;
   const X = (x) => (x - at + back) * zoom, Y = (x) => tall - 62 - (heightAt(x) - low) * scale;
   g.clearRect(0, 0, wide, tall); drawHills(at * zoom);
   const first = Math.floor((at - back) / PART), last = Math.ceil((at - back + wide / zoom) / PART);
@@ -104,7 +112,7 @@ function draw(now) {
 
 /** The whole lap in a corner, and where the rider is. */
 function drawLap(at, low, high) {
-  const w = Math.min(280, wide * 0.36), h = 34, x0 = 24, y0 = 24 + h, here = (((at % LAP) + LAP) % LAP), x = (d) => x0 + (d / LAP) * w, y = (d) => y0 - 6 - ((heightAt(d) - low) / (high - low)) * (h - 6);
+  const w = Math.min(280, wide * 0.36), h = 34, x0 = 24, y0 = under + 18 + h, here = (((at % LAP) + LAP) % LAP), x = (d) => x0 + (d / LAP) * w, y = (d) => y0 - 6 - ((heightAt(d) - low) / (high - low)) * (h - 6);
   const shape = (to) => { g.beginPath(); g.moveTo(x0, y0); for (let d = 0; d < to; d += PART) g.lineTo(x(d), y(d)); g.lineTo(x(to), y(to === LAP ? 0 : to)); g.lineTo(x(to), y0); g.fill(); };
   g.fillStyle = 'rgb(10 74 60 / .2)'; shape(LAP); g.fillStyle = '#0a4a3c'; shape(here);
   g.fillStyle = '#ffd54d'; g.strokeStyle = INK; g.lineWidth = 2; g.beginPath(); g.arc(x(here), y(here), 5, 0, 7); g.fill(); g.stroke();
@@ -134,14 +142,14 @@ function drawRider(x, y, tilt, now) {
 }
 
 // --- The game ---
-let last = performance.now(), wrote = 0, seen = true;
+let last = performance.now(), wrote = 0, rode = 0, seen = true;
 new IntersectionObserver(([it]) => { seen = it.isIntersecting; }).observe(canvas); // nothing to draw when the road is off screen
 function frame(now) {
   requestAnimationFrame(frame);
   const seconds = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now;
-  const alone = previewing(), read = { ...ride.read(), ...(alone && RIDER) }, { watts, cadence, heartRate, brake, gear } = read, slope = slopeAt(motion.distance);
+  const alone = previewing(), read = shown.read(), { watts, cadence, heartRate, brake } = read, slope = slopeAt(motion.distance);
   ride.setSlope(ride.devices.length ? slope : 0, { speed: motion.speed });
-  const powered = alone || !!ride.source, virtual = !powered && (cadence !== null || ride.devices.some((d) => d.kinds.has('csc')));
+  const virtual = !!ride.devices.length && !ride.source && (cadence !== null || ride.devices.some((d) => d.kinds.has('csc')));
   const moving = motion.speed > 0 || watts > 0 || cadence > 0 || height > 0 || rings.length;
   if (virtual) {
     motion.speed = (cadence ?? 0) / 60 * 5.9 * (1 - brake); // one virtual gear, metres per pedal turn
@@ -156,15 +164,11 @@ function frame(now) {
   if (next !== patch) { patch = next; if (height > 0) $('hops').textContent = ++hops; else rough = 0.5; }
   while (rings.length && now - rings[0] > 700) rings.shift();
   if (moving && seen) draw(now);
+  if (motion.speed > 0 && (alone || ride.devices.length)) rode += seconds;
+  overlay.update({ speed: motion.speed, slope, distance: motion.distance - START, time: rode });
   if (now - wrote < 250) return; // easier to read
   wrote = now;
-  $('pulse').hidden = heartRate === null;
-  const positions = gearPositions(gear);
-  for (const id of ['chainring', 'sprocket']) {
-    $(id).parentElement.hidden = !positions;
-    $(id).textContent = positions?.[id] ?? '';
-  }
-  for (const [id, text] of Object.entries({ watts: powered ? watts : '–', cadence: cadence === null ? '–' : Math.round(cadence), bpm: heartRate ?? '–', speedLabel: virtual ? 'Virtual speed' : 'Speed', slope: slope.toFixed(1), speed: Math.round(motion.speed * 3.6) })) $(id).textContent = text;
+  $('virtual').hidden = !virtual;
   $('values').textContent = `{ watts: ${watts}, cadence: ${cadence === null ? null : Math.round(cadence)},\n  heartRate: ${heartRate},\n  steer: ${read.steer.toFixed(1)}, brake: ${brake.toFixed(1)} }`;
 }
 requestAnimationFrame(frame);
