@@ -5,12 +5,17 @@
 <link rel="icon" href="../icon.svg">
 <title>The smallest PedalConnect game</title>
 <style>
-  body { font: 18px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 1rem auto; padding: 0 1rem; color: #16202b; }
+  @font-face { font-family: 'Hanken Grotesk'; font-weight: 100 900; font-display: swap; src: url(../fonts/hanken-grotesk-latin-variable.woff2) format('woff2'); }
+  body { font: 18px/1.5 'Hanken Grotesk', system-ui, sans-serif; max-width: 40rem; margin: 1rem auto; padding: 0 1rem; color: #10211c; }
   h1, p { margin: 0 0 .5rem; } h1 { line-height: 1.2; }
-  canvas { display: block; width: min(100%, max(15rem, 100vh - 16rem)); margin: 0 auto .5rem; /* all of it fits on a laptop */ border-radius: 8px; background: #7fae78; }
-  button { font: inherit; padding: .4em .8em; margin: .15em 0; }
+  canvas { display: block; width: min(100%, max(15rem, 100vh - 19rem)); margin: 0 auto .5rem; /* all of it fits on a laptop */ border-radius: 14px; background: #8fb8a6; }
+  button, select { font: inherit; font-weight: 600; color: inherit; background: #fff; border: 1px solid #84958e; border-radius: 8px; cursor: pointer; } button:hover { background: #f2f6f4; border-color: #10211c; }
+  .home { display: inline-flex; gap: .5rem; align-items: center; margin-bottom: 1rem; color: inherit; font-weight: 650; text-decoration: none; }
+  h1, h2 { letter-spacing: -.025em; line-height: 1.15; }
+  button { padding: .4em .8em; margin: .15em 0; }
   dialog { width: min(40rem, 100vw - 2rem); box-sizing: border-box; max-height: 90vh; } dialog form { text-align: right; }
 </style>
+<a class="home" href="../"><img src="../icon.svg" alt="" width="28" height="28">PedalConnect</a>
 <h1>Steer to the stars</h1>
 <p>Pedal, steer and brake with your bike or controllers, or with the arrow keys ← → ↓. The road is orange uphill and blue downhill.</p>
 <p><button id="add">Add a device</button> <button id="fake">Ride without a bike</button> <button id="open">Settings</button></p>
@@ -82,15 +87,15 @@
       rect(`hsl(${slope > 0 ? 25 : 210} ${Math.abs(slope) * 15}% 65%)`, X(-4), Y(d + 1), 360, 15);
       if (((d % 6) + 6) % 6 < 3) rect('#fff', X(0) - 3, Y(d + 1), 6, 15);
     }
-    g.font = '32px sans-serif'; g.textAlign = 'center'; g.fillStyle = '#16202b';
+    g.font = '32px sans-serif'; g.textAlign = 'center'; g.fillStyle = '#10211c';
     for (let i = Math.max(1, Math.floor(motion.distance / 20)); Y(i * 20) > -30; i++) if (!caught.has(i)) g.fillText('⭐', X(starAt(i).x), Y(i * 20) + 11);
 
     g.save(); g.translate(X(x), 390); g.rotate(steer * 0.35);
-    rect('#16202b', -3, -34, 6, 68); // wheels
-    rect('#16202b', -16, -20, 32, 4); // handlebar
-    rect('#1c63c9', -12, -12, 24, 22); // rider
+    rect('#10211c', -3, -34, 6, 68); // wheels
+    rect('#10211c', -16, -20, 32, 4); // handlebar
+    rect('#0b6b55', -12, -12, 24, 22); // rider
     rect(brake > 0.05 ? '#ff2a1a' : '#7a1f16', -6, 26, 12, 8); // brake light
-    g.fillStyle = '#ffd100'; g.beginPath(); g.arc(0, -8, 9, 0, 7); g.fill(); // helmet
+    g.fillStyle = '#ffd54d'; g.beginPath(); g.arc(0, -8, 9, 0, 7); g.fill(); // helmet
     g.restore();
   }
 </script>

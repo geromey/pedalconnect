@@ -8,10 +8,10 @@ import { BIKES, PROOF, LAYOUTS } from '../src/index.js';
 import { BUILT_IN, everyButton } from '../src/buttons.js';
 
 const t = translator(FRENCH), plain = (text) => t(text).replaceAll('\u00a0', ' ');
-const SAME = /^(GitHub|npm|PedalConnect|Français|Cadence|Actions|Menu|Note|[\d.,–?%\s]+|(\d+|–) ?(W|km\/h|bpm|%)|W|km\/h|bpm|.*\d+ W|PedalConnect\.createRide\(\)|dist\/pedalconnect\.js)$/; // the same in both languages
+const SAME = /^(GitHub|npm|PedalConnect|Français|Cadence|Actions|Menu|Note|[\d.,–?%\s]+|(\d+|–) ?(W|km\/h|bpm|%)|W|km\/h|bpm|.*\d+ W|PedalConnect\.createRide\(\)|ride\.read\(\)|dist\/pedalconnect\.js)$/; // the same in both languages
 
 test('every text of the pages is in French', () => {
-  for (const page of ['index', 'bikes', 'compatible', 'cave']) {
+  for (const page of ['index', 'bikes', 'compatible', 'cave', '404']) {
     const html = readFileSync(new URL(`../site/${page}.html`, import.meta.url), 'utf8').replace(/<(pre|script|svg)[^]*?<\/\1>/g, '');
     const texts = [...html.replace(/<!doctype[^>]*>/, '').matchAll(/>([^<]+)</g), ...html.matchAll(/(?:aria-label|placeholder|title|name="description" content)="([^"]+)"/g)].map((m) => m[1].trim()).filter(Boolean);
     assert.ok(texts.length > 10);

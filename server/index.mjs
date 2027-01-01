@@ -10,7 +10,7 @@ import { createStore, answerCaptures } from './captures.mjs';
 
 const root = join(import.meta.dirname, '..');
 const { HOST = '127.0.0.1', PORT = 8080, CERT, KEY, CAPTURES = join(root, 'local', 'captures') } = process.env;
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 const store = createStore(CAPTURES);
 
 async function answer(request, response) {
@@ -20,7 +20,7 @@ async function answer(request, response) {
   if (request.method !== 'GET' && request.method !== 'HEAD') { response.writeHead(405).end(); return; }
   if (path.endsWith('/')) path += 'index.html';
   const file = /^\/(src|examples)\//.test(path) ? join(root, path) : join(root, 'site', path); // same addresses as the built site
-  try { const body = await readFile(file); response.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' }).end(body); } catch { response.writeHead(404).end('Not found'); }
+  try { const body = await readFile(file); response.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' }).end(body); } catch { response.writeHead(404, { 'content-type': TYPES['.html'], 'cache-control': 'no-store' }).end(await readFile(join(root, 'site', '404.html'))); }
 }
 const safely = (request, response) => answer(request, response).catch((error) => { console.error(error.message); if (!response.headersSent) response.writeHead(500); response.end(); });
 const server = CERT ? https.createServer({ cert: readFileSync(CERT), key: readFileSync(KEY) }, safely) : http.createServer(safely);

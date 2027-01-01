@@ -5,12 +5,17 @@
 <link rel="icon" href="../icon.svg">
 <title>A PedalConnect settings page</title>
 <style>
-  body { font: 17px/1.5 system-ui, sans-serif; max-width: 46rem; margin: 2rem auto; padding: 0 1rem; color: #16202b; }
-  button { font: inherit; padding: .4em .8em; } [hidden] { display: none; }
-  #log { min-height: 9rem; padding: 1rem; background: #eef2f5; white-space: pre-line; }
+  @font-face { font-family: 'Hanken Grotesk'; font-weight: 100 900; font-display: swap; src: url(../fonts/hanken-grotesk-latin-variable.woff2) format('woff2'); }
+  body { font: 17px/1.5 'Hanken Grotesk', system-ui, sans-serif; max-width: 46rem; margin: 2rem auto; padding: 0 1rem; color: #10211c; }
+  button, select { font: inherit; font-weight: 600; color: inherit; background: #fff; border: 1px solid #84958e; border-radius: 8px; cursor: pointer; } button:hover { background: #f2f6f4; border-color: #10211c; }
+  .home { display: inline-flex; gap: .5rem; align-items: center; margin-bottom: 1rem; color: inherit; font-weight: 650; text-decoration: none; }
+  h1, h2 { letter-spacing: -.025em; line-height: 1.15; }
+  button, select { padding: .4em .8em; } [hidden] { display: none; }
+  #log { min-height: 9rem; padding: 1rem; background: #f2f6f4; border-radius: 14px; white-space: pre-line; }
   #pads { position: sticky; bottom: 0; max-height: 34vh; overflow: auto; margin-top: 2rem; padding: .75rem 0; background: #fff; border-top: 2px solid; }
   #pads button { margin: .15rem; touch-action: none; user-select: none; }
 </style>
+<a class="home" href="../"><img src="../icon.svg" alt="" width="28" height="28">PedalConnect</a>
 <h1>Settings page</h1>
 <p>The game gives the names of its actions. The library finds a button for each one, and the player can change it.</p>
 <p><button id="open">Settings</button> <label>Try without a device: <select id="fake">

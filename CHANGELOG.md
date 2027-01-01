@@ -10,6 +10,8 @@ The page of the smart bikes can also simulate Zwift Play controllers, and no lon
 
 On a phone, the compatibility page shows one block per device instead of three narrow columns. For smart bikes, it only keeps the notes that matter before connecting. A search finds a device by its name, and the devices not integrated yet are folded.
 
+The site has a new design on every page: racing green and white, Hanken Grotesk and Geist Mono, a new icon (a chainring, its crank and its pedal) and an image for shared links. On the home page, a rider pedals alone until a device is connected, and a button stops it; nothing of this preview is recorded. With reduced motion, the preview only starts on request. The page also shows the values of `ride.read()` live, and how a sudden slope reaches the trainer. An address that does not exist now gets a page of the site. The library itself does not change. Tested on December 30, 2026 with automated tests, and in Chrome on Linux with simulated devices at desktop and mobile widths; not with a real device.
+
 ## 0.2.0 — December 25, 2026
 
 If your page always shows the menu of `createPanel()`, pass it `{ pause: false }`: a visible menu now keeps the buttons from the game. The default buttons also changed. Both are explained below.

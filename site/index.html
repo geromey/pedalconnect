@@ -5,27 +5,38 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PedalConnect: smart trainers for web games</title>
 <meta name="description" content="Open-source JavaScript library that connects smart trainers, power meters, cadence sensors, heart rate straps and controllers to web games.">
-<link rel="icon" href="icon.svg">
+<link rel="canonical" href="https://pedalconnect.org/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://pedalconnect.org/">
+<meta property="og:title" content="PedalConnect: smart trainers for web games">
+<meta property="og:description" content="Open-source JavaScript library that connects smart trainers, power meters, cadence sensors, heart rate straps and controllers to web games.">
+<meta property="og:image" content="https://pedalconnect.org/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0a4a3c">
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preload" href="fonts/hanken-grotesk-latin-variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <script type="module" src="i18n.js" blocking="render"></script>
 </head>
 <body>
-<header class="wrap site">
-  <a class="brand" href="./"><svg viewBox="0 0 26 32" aria-hidden="true"><path d="M2 30V13a11 11 0 0 1 22 0v17z" fill="#fff"/><path d="M2 14v-1a11 11 0 0 1 22 0v1z" fill="#ffd100"/><path d="M2 30V13a11 11 0 0 1 22 0v17zM2 14h22" fill="none" stroke="#16202b" stroke-width="2.6"/><path d="M7 25l4-5 3 2.5 5-5" fill="none" stroke="#16202b" stroke-width="2.6"/></svg>PedalConnect</a>
-  <nav aria-label="Main"><a href="#code">For developers</a><a href="compatible.html">Compatibility</a><a href="cave.html">Test your hardware</a><a data-repo="" hidden>GitHub</a><a data-language href="?lang=fr" lang="fr">Français</a></nav>
-</header>
+<header class="site"><div class="wrap">
+  <a class="brand" href="./"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="18.4" cy="12.2" r="9" fill="none" stroke="currentColor" stroke-width="4.4"/><path d="M18.4 12.2 9.6 25.6" stroke="var(--under)" stroke-width="8.4"/><path d="M18.4 12.2 9.6 26.4M4.6 26.4h10" fill="none" stroke="#ffd54d" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/></svg>PedalConnect</a>
+  <button class="burger" type="button" popovertarget="nav">Menu</button>
+  <nav id="nav" popover aria-label="Main"><a href="#code">For developers</a><a href="compatible.html">Compatibility</a><a href="cave.html">Test your hardware</a><a data-repo="" hidden>GitHub</a><a data-language href="?lang=fr" lang="fr">Français</a></nav>
+</div></header>
 <main>
-  <section class="hero">
-    <div class="wrap lede">
-      <h1>Pedal inside any web game</h1>
-      <div>
-        <p>PedalConnect links smart trainers, power meters, cadence sensors, heart rate straps and controllers to games that run in the browser. Try it on this road.</p>
-        <div class="row"><button class="button main" id="real">Connect a device</button><button class="button" id="fake">Try the simulator</button></div>
-        <p id="message" role="status"></p>
-      </div>
+  <section class="hero top"><div class="wrap">
+    <h1>Pedal inside any web game</h1>
+    <div class="lede">
+      <p>PedalConnect links smart trainers, power meters, cadence sensors, heart rate straps and controllers to games that run in the browser. Try it on this road.</p>
+      <div><div class="row"><button class="button main" id="real">Connect a device</button><button class="button" id="fake">Try the simulator</button></div>
+      <p id="message" role="status"></p></div>
     </div>
+    <div class="demo">
+    <button class="button small" id="preview" type="button" hidden></button>
     <canvas id="profile" role="img" aria-label="Side view of a hilly road with a cyclist. The road is yellow where it is gentle, orange then red where it is steep."></canvas>
-    <div class="road"><div class="wrap">
       <dl class="stones">
         <div class="stone"><dt>Power</dt><dd><span id="watts">–</span> <small>W</small></dd></div>
         <div class="stone"><dt>Cadence</dt><dd><span id="cadence">–</span> <small>rpm</small></dd></div>
@@ -42,8 +53,8 @@
         <button class="button" id="hop">Hop (space)</button><button class="button" id="bell">Bell (B)</button><button class="button" id="unplug">Cut the connection</button>
       </div>
       <p class="hint"><button class="button" id="menu">Devices, settings and ride file</button> <span>Hop over the cobbles. On a real trainer, you feel the slope. Your ride can be saved for Strava; the simulator is not recorded.</span></p>
-    </div></div>
-  </section>
+    </div>
+  </div></section>
 
   <section class="band" id="code"><div class="wrap split">
     <div>
@@ -52,32 +63,45 @@
       <p>Each frame, read the watts and send the slope. Dropouts, reconnection and the trainer’s protocol stay out of your code.</p>
       <p>Install it from <a href="https://www.npmjs.com/package/pedalconnect">npm</a>. It has no dependency, and works with any tool that resolves npm imports, such as Vite.</p>
       <p>Without a build tool, copy <code>dist/pedalconnect.js</code> from the package, load it with a script tag and call <code>PedalConnect.createRide()</code>. MIT license.</p>
-      <p class="row"><a class="button" href="examples/minimal.html">See the smallest game</a><a class="button" href="examples/settings.html">Try the button settings</a><a class="button" data-repo="#readme" hidden>Read the documentation</a></p>
-      <p><a href="bikes.html">See how the buttons of smart bikes and Zwift Play answer</a></p>
+      <ul class="links">
+        <li><a data-repo="#readme" hidden>Read the documentation</a></li>
+        <li><a href="examples/minimal.html">See the smallest game</a></li>
+        <li><a href="examples/settings.html">Try the button settings</a></li>
+        <li><a href="bikes.html">See how the buttons of smart bikes and Zwift Play answer</a></li>
+      </ul>
     </div>
-<div class="codes">
-<pre aria-label="Install"><code>npm install pedalconnect</code></pre>
-<pre aria-label="Example"><code>import { createRide } from 'pedalconnect';
+    <div class="codes">
+      <div class="install"><pre aria-label="Install"><code id="install">npm install pedalconnect</code></pre><button class="button small" id="copy" type="button">Copy</button></div>
+      <div class="sample">
+<pre aria-label="Example" tabindex="0"><code><em>import</em> { createRide } <em>from</em> <b>'pedalconnect'</b>;
 
-const ride = createRide({
+<em>const</em> ride = createRide({
   actions: { hop: <b>'Hop'</b>, bell: <b>'Bell'</b> },
 });
 
 button.onclick = () =&gt; ride.add(); <i>// the browser's list</i>
-ride.on('action', (name) =&gt; play(name));
+ride.on(<b>'action'</b>, (name) =&gt; play(name));
 
-function frame() {
-  const { watts, cadence, steer, brake } = ride.read();
+<em>function</em> frame() {
+  <em>const</em> { watts, cadence, steer, brake } = ride.read();
   move(watts, steer, brake);
   ride.setSlope(road.slope); <i>// in percent</i>
 }</code></pre>
-</div>
+        <div class="given"><p>What <code>ride.read()</code> gives now, on the road above</p><pre aria-label="Values"><code id="values"></code></pre></div>
+      </div>
+    </div>
   </div></section>
 
   <section class="band mist"><div class="wrap">
     <h2>What you do not have to write</h2>
-    <div class="gives">
+    <div class="safe">
       <div><h3>Resistance that stays safe</h3><p>The slope is bounded, changes gradually, and returns to flat when the ride is closed or the trainer removed.</p></div>
+      <figure>
+        <svg viewBox="0 0 600 180" preserveAspectRatio="none" aria-hidden="true"><path class="grid" d="M0 20H600M0 65H600M0 110H600M0 155H600"/><path class="sent area" d="M0 155H100V132.500H120V110H140V87.500H160V65H180V42.500H200V20H400V42.500H420V65H440V87.500H460V110H480V132.500H500V155H600Z"/><path class="asked" d="M0 155H100V20H400V155H600"/><path class="sent" d="M0 155H100V132.500H120V110H140V87.500H160V65H180V42.500H200V20H400V42.500H420V65H440V87.500H460V110H480V132.500H500V155H600"/></svg>
+        <figcaption><span class="asked">The road: 0%, 9%, then 0%</span><span class="sent">What the trainer receives: 3% per second at most, unless you change it</span></figcaption>
+      </figure>
+    </div>
+    <div class="gives">
       <div><h3>The right watts</h3><p>A power meter comes before the trainer. If it goes silent, the trainer takes over.</p></div>
       <div><h3>Buttons and long presses</h3><p>Steering, braking and your own actions, with the player’s choices kept in their browser.</p></div>
       <div><h3>Virtual gears</h3><p>For a trainer without its own: 24 gears that change the resistance.</p></div>
@@ -87,19 +111,33 @@ function frame() {
     </div>
   </div></section>
 
-  <section class="band" id="devices"><div class="wrap">
-    <h2>Devices</h2>
-    <p>PedalConnect is a beta. It reads trainers, smart bikes, power meters, cadence sensors, heart rate straps and controllers, and the first ones have been tested for real.</p>
-    <p class="row"><a class="button" href="compatible.html">See what is compatible</a></p>
-    <p>It needs Chrome or Edge, on a computer or an Android phone. Safari and Firefox do not give web pages access to Bluetooth.</p>
+  <section class="band" id="devices"><div class="wrap split">
+    <div>
+      <h2>Devices</h2>
+      <p>PedalConnect is a beta. It reads trainers, smart bikes, power meters, cadence sensors, heart rate straps and controllers, and the first ones have been tested for real.</p>
+      <p>It needs Chrome or Edge, on a computer or an Android phone. Safari and Firefox do not give web pages access to Bluetooth.</p>
+      <p class="row"><a class="button" href="compatible.html">See what is compatible</a></p>
+    </div>
+    <table class="reads"><tbody>
+      <tr><th scope="row">Smart trainers</th><td>Power, cadence, slope</td></tr>
+      <tr><th scope="row">Smart bikes</th><td>Power, cadence, slope, buttons, steering</td></tr>
+      <tr><th scope="row">Power meters</th><td>Power, cadence</td></tr>
+      <tr><th scope="row">Cadence sensors</th><td>Cadence</td></tr>
+      <tr><th scope="row">Heart rate straps</th><td>Heart rate</td></tr>
+      <tr><th scope="row">Controllers</th><td>Buttons, steering, braking</td></tr>
+    </tbody></table>
   </div></section>
 
-  <section class="band mist"><div class="wrap split">
+  <section class="band call"><div class="wrap split">
     <h2>Your trainer can teach the library</h2>
     <div><p>The Pain Cave guides you through a few minutes of pedalling and records what your hardware says. It can compare your trainer with your pedals, and measure whether a 2% slope feels like 2%.</p><p>You decide at the start whether your results are sent to us, and you can delete them later.</p><a class="button main" href="cave.html">Test your hardware</a></div>
   </div></section>
 </main>
-<footer><div class="wrap">PedalConnect is open source, under the MIT license. It is not affiliated with the brands named here.</div></footer>
+<footer><div class="wrap">
+  <div class="about"><a class="brand" href="./"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="18.4" cy="12.2" r="9" fill="none" stroke="currentColor" stroke-width="4.4"/><path d="M18.4 12.2 9.6 25.6" stroke="var(--under)" stroke-width="8.4"/><path d="M18.4 12.2 9.6 26.4M4.6 26.4h10" fill="none" stroke="#ffd54d" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/></svg> PedalConnect</a><p>PedalConnect is open source, under the MIT license. It is not affiliated with the brands named here.</p></div>
+  <nav aria-label="On this site"><strong>On this site</strong><a href="./#code">For developers</a><a href="compatible.html">Compatibility</a><a href="bikes.html">Smart bikes</a><a href="cave.html">Test your hardware</a></nav>
+  <nav aria-label="Project"><strong>Project</strong><a data-repo="#readme" hidden>Read the documentation</a><a href="https://www.npmjs.com/package/pedalconnect">npm</a><a data-repo="/blob/main/CHANGELOG.md" hidden>What changed</a><a data-repo="/issues" hidden>Report a problem</a></nav>
+</div></footer>
 <dialog id="settings" aria-labelledby="settingsTitle"><header><h2 id="settingsTitle">Your ride</h2><button class="button" id="shut">Close</button></header><div id="panel"></div></dialog>
 <script type="module" src="game.js"></script>
 </body>

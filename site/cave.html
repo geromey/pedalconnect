@@ -5,16 +5,29 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Pain Cave: test your hardware with PedalConnect</title>
 <meta name="description" content="Test a smart trainer, power meter, cadence sensor, heart rate strap or controller in the browser, step by step, and compare two power sources.">
-<link rel="icon" href="icon.svg">
+<link rel="canonical" href="https://pedalconnect.org/cave.html">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://pedalconnect.org/cave.html">
+<meta property="og:title" content="The Pain Cave: test your hardware with PedalConnect">
+<meta property="og:description" content="Test a smart trainer, power meter, cadence sensor, heart rate strap or controller in the browser, step by step, and compare two power sources.">
+<meta property="og:image" content="https://pedalconnect.org/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0a4a3c">
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preload" href="fonts/hanken-grotesk-latin-variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <script type="module" src="i18n.js" blocking="render"></script>
+<script type="module" src="cave.js" blocking="render"></script>
 <link rel="stylesheet" href="cave.css">
 </head>
 <body>
-<header class="wrap site">
-  <a class="brand" href="./"><svg viewBox="0 0 26 32" aria-hidden="true"><path d="M2 30V13a11 11 0 0 1 22 0v17z" fill="#fff"/><path d="M2 14v-1a11 11 0 0 1 22 0v1z" fill="#ffd100"/><path d="M2 30V13a11 11 0 0 1 22 0v17zM2 14h22" fill="none" stroke="#16202b" stroke-width="2.6"/><path d="M7 25l4-5 3 2.5 5-5" fill="none" stroke="#16202b" stroke-width="2.6"/></svg>PedalConnect</a>
-  <nav aria-label="Main"><a href="./#code">For developers</a><a href="compatible.html">Compatibility</a><a href="cave.html" aria-current="page">Test your hardware</a><a data-repo="" hidden>GitHub</a><a data-language href="?lang=fr" lang="fr">Français</a></nav>
-</header>
+<header class="site"><div class="wrap">
+  <a class="brand" href="./"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="18.4" cy="12.2" r="9" fill="none" stroke="currentColor" stroke-width="4.4"/><path d="M18.4 12.2 9.6 25.6" stroke="var(--under)" stroke-width="8.4"/><path d="M18.4 12.2 9.6 26.4M4.6 26.4h10" fill="none" stroke="#ffd54d" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/></svg>PedalConnect</a>
+  <button class="burger" type="button" popovertarget="nav">Menu</button>
+  <nav id="nav" popover aria-label="Main"><a href="./#code">For developers</a><a href="compatible.html">Compatibility</a><a href="cave.html" aria-current="page">Test your hardware</a><a data-repo="" hidden>GitHub</a><a data-language href="?lang=fr" lang="fr">Français</a></nav>
+</div></header>
 <main class="wrap cave">
   <aside><h1>The Pain Cave</h1><ol id="steps"></ol><p id="sending" role="status"></p></aside>
   <div>
@@ -24,6 +37,5 @@
     <div id="simulated" class="dock row" hidden><strong>Simulated rider</strong><label>Power <input type="range" id="simWatts" min="0" max="450" step="10" value="150"></label><label>Cadence <input type="range" id="simCadence" min="0" max="120" step="5" value="85"></label><button class="button" id="simPress">Press the button asked for</button></div>
   </div>
 </main>
-<script type="module" src="cave.js"></script>
 </body>
 </html>

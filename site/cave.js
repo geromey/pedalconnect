@@ -11,7 +11,7 @@ import { gearText } from './gear.js';
 import { t } from './i18n.js';
 import './config.js';
 
-const $ = (id) => document.getElementById(id), COLORS = ['#1c63c9', '#d9481c'];
+const $ = (id) => document.getElementById(id), COLORS = ['#0b6b55', '#c2571a'];
 const ride = createRide({ storage: null, controls: ['brake'] }); // no player settings here: 2% must mean 2%
 const one = (n) => (Number.isFinite(n) ? n.toFixed(1) : '–'), whole = (n) => (Number.isFinite(n) ? String(Math.round(n)) : '–');
 const button = (text, onclick, more = {}) => el('button', { type: 'button', className: 'button', textContent: text, onclick, ...more });
@@ -362,12 +362,12 @@ function chart() {
   return el('div', {}, legend, el('div', { className: 'chart' }, canvas, el('div', { className: 'tip', id: 'tip', hidden: true })));
 }
 function drawChart() {
-  const canvas = $('chart'), g = canvas.getContext('2d'), k = devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight, now = performance.now(), left = 44, base = h - 22;
+  const canvas = $('chart'), g = canvas.getContext('2d'), k = devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight, now = performance.now(), left = 54, base = h - 22;
   if (canvas.width !== Math.round(w * k) || canvas.height !== Math.round(h * k)) { canvas.width = Math.round(w * k); canvas.height = Math.round(h * k); }
-  g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h); g.font = '13px Barlow, sans-serif'; g.fillStyle = '#56616d';
+  g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h); g.font = "14px 'Hanken Grotesk', sans-serif"; g.fillStyle = '#53645d';
   const shown = powered().slice(0, 2), top = Math.max(200, Math.ceil((Math.max(0, ...shown.flatMap((d) => (trace.get(d) ?? []).map((p) => p[1]))) * 1.1) / 100) * 100);
   const X = (t) => left + (1 - (now - t) / WINDOW) * (w - left - 4), Y = (v) => base - (v / top) * (base - 10);
-  g.lineWidth = 1; g.strokeStyle = '#d5dbe0'; g.textAlign = 'right';
+  g.lineWidth = 1; g.strokeStyle = '#d9e2de'; g.textAlign = 'right';
   for (let v = 0; v <= top; v += top / 2) { g.beginPath(); g.moveTo(left, Y(v)); g.lineTo(w, Y(v)); g.stroke(); g.fillText(`${v} W`, left - 6, Y(v) + 4); }
   g.textAlign = 'left'; g.fillText(t('60 s ago'), left, h - 4); g.textAlign = 'right'; g.fillText(t('now'), w - 4, h - 4);
   const near = [];
@@ -378,7 +378,7 @@ function drawChart() {
     if (pointer !== null) { const p = (trace.get(d) ?? []).reduce((best, q) => (!best || Math.abs(X(q[0]) - pointer) < Math.abs(X(best[0]) - pointer) ? q : best), null); if (p && Math.abs(X(p[0]) - pointer) < 20) near.push(`${d.name}: ${p[1]} W`); }
   }
   $('tip').hidden = !near.length;
-  if (near.length) { g.strokeStyle = '#56616d'; g.lineWidth = 1; g.beginPath(); g.moveTo(pointer, 10); g.lineTo(pointer, base); g.stroke(); $('tip').textContent = near.join('\n'); $('tip').style.left = `${Math.min(pointer + 10, w - $('tip').offsetWidth)}px`; }
+  if (near.length) { g.strokeStyle = '#53645d'; g.lineWidth = 1; g.beginPath(); g.moveTo(pointer, 10); g.lineTo(pointer, base); g.stroke(); $('tip').textContent = near.join('\n'); $('tip').style.left = `${Math.min(pointer + 10, w - $('tip').offsetWidth)}px`; }
 }
 addEventListener('beforeunload', (e) => { if (recorder?.events.length > 40 && !simulated && sender.state !== 'sent') e.preventDefault(); }); // a long ride must not vanish with a click
 draw();

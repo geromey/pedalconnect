@@ -72,6 +72,7 @@ ride.on('data', (_, kind) => { if (kind === 'gear') drawGear(); });
 function draw() {
   const { devices } = ride, layouts = layoutsOf(devices);
   $('real').disabled = $('other').disabled = ride.adding || !ride.supported; $('fake').disabled = ride.adding;
+  $('real').classList.toggle('main', ride.supported); $('fake').classList.toggle('main', !ride.supported); // the one that works here
   $('message').textContent = ride.adding ? 'Pick your bike in the browser’s list…' : ride.message || (devices.length ? '' : ride.supported ? 'Wake your bike up, and close Zwift and the maker’s app: many bikes accept only one connection.' : 'This browser cannot use Bluetooth. Use Chrome or Edge on a computer or an Android phone.');
   $('devices').replaceChildren(...devices.map(deviceRow));
   drawGear();
@@ -100,12 +101,12 @@ function frame(now) {
   if (canvas.width !== Math.round(w * k) || canvas.height !== Math.round(h * k)) { canvas.width = Math.round(w * k); canvas.height = Math.round(h * k); }
   g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h);
   const road = Math.min(w * 0.8, 230), x0 = (w - road) / 2;
-  g.fillStyle = '#56616d'; g.fillRect(x0, 0, road, h); g.fillStyle = '#fff'; g.fillRect(x0 + 5, 0, 3, h); g.fillRect(x0 + road - 8, 0, 3, h);
+  g.fillStyle = '#53645d'; g.fillRect(x0, 0, road, h); g.fillStyle = '#fff'; g.fillRect(x0 + 5, 0, 3, h); g.fillRect(x0 + road - 8, 0, 3, h);
   for (let y = (along % 48) - 48; y < h; y += 48) g.fillRect(w / 2 - 2, y, 4, 24);
   g.save(); g.translate(w / 2 + across * (road / 2 - 26), h * 0.62); g.rotate(steer * 0.35); g.lineCap = 'round';
-  g.strokeStyle = '#16202b'; g.lineWidth = 5; g.beginPath(); g.moveTo(0, -30); g.lineTo(0, 30); g.stroke(); g.lineWidth = 4; g.beginPath(); g.moveTo(-13, -14); g.lineTo(13, -14); g.stroke();
-  g.fillStyle = '#d9481c'; g.beginPath(); g.ellipse(0, 6, 10, 15, 0, 0, 7); g.fill(); g.fillStyle = '#ffd100'; g.strokeStyle = '#16202b'; g.lineWidth = 2; g.beginPath(); g.ellipse(0, -7, 8, 10, 0, 0, 7); g.fill(); g.stroke();
-  if (brake > 0.05) { g.fillStyle = '#ffd100'; g.beginPath(); g.arc(0, 32, 4 + 4 * brake, 0, 7); g.fill(); }
+  g.strokeStyle = '#10211c'; g.lineWidth = 5; g.beginPath(); g.moveTo(0, -30); g.lineTo(0, 30); g.stroke(); g.lineWidth = 4; g.beginPath(); g.moveTo(-13, -14); g.lineTo(13, -14); g.stroke();
+  g.fillStyle = '#0b6b55'; g.beginPath(); g.ellipse(0, 6, 10, 15, 0, 0, 7); g.fill(); g.fillStyle = '#ffd54d'; g.strokeStyle = '#10211c'; g.lineWidth = 2; g.beginPath(); g.ellipse(0, -7, 8, 10, 0, 0, 7); g.fill(); g.stroke();
+  if (brake > 0.05) { g.fillStyle = '#ffd54d'; g.beginPath(); g.arc(0, 32, 4 + 4 * brake, 0, 7); g.fill(); }
   g.restore();
 }
 
